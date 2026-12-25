@@ -1,0 +1,369 @@
+const state = {
+  meta: null,
+  platform: "",
+  category: "",
+  query: "",
+  sort: "curated",
+  offset: 0,
+  limit: 12,
+  total: 0,
+  adultAccess: false,
+  requestId: 0,
+};
+
+const $ = (selector) => document.querySelector(selector);
+const grid = $("#listing-grid");
+const count = $("#result-count");
+const emptyState = $("#empty-state");
+const loadMore = $("#load-more");
+const submitDialog = $("#submit-dialog");
+const ageDialog = $("#age-dialog");
+const form = $("#submission-form");
+const formError = $("#form-error");
+const formSuccess = $("#form-success");
+const reportDialog = $("#report-dialog");
+const reportForm = $("#report-form");
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]);
+}
+
+function platformLetter(platform) {
+  return ({ telegram: "t", whatsapp: "w", discord: "d", signal: "s" })[platform] || "?";
+}
+
+function platformBadge(platform) {
+  return `<span class="platform-mini badge-${escapeHTML(platform)}">${platformLetter(platform)}</span>`;
+}
+
+function createListingCard(item) {
+  const platform = state.meta.platforms[item.platform] || item.platform;
+  const category = state.meta.categories[item.category] || item.category;
+  const kind = state.meta.kinds[item.kind] || item.kind;
+  let host = "";
+  try { host = new URL(item.url).host; } catch { host = "Community link"; }
+  const steps = item.verification_steps?.length || 0;
+  const score = item.score === null ? "" : `<span class="review-score" title="An editorial score set by a Gather reviewer; not a safety guarantee."><span class="score-dot">✳</span> ${Number(item.score)}/100 review</span>`;
+  const scoreNote = item.score_note ? `<span class="score-note">${escapeHTML(item.score_note)}</span>` : "";
+  const verificationDetails = item.verification_steps?.length
+    ? `<span class="score-note">Checked: ${item.verification_steps.map(escapeHTML).join(" · ")}</span>`
+    : "";
+  return `
+    <article class="listing-card">
+      <div class="listing-card-top">
+        <span class="platform-badge badge-${escapeHTML(item.platform)}">${platformLetter(item.platform)}</span>
+        <span class="listing-platform">${escapeHTML(platform)}</span>
+        <span class="listing-type">${escapeHTML(kind)}</span>
+      </div>
+      <h3 class="listing-title">${escapeHTML(item.title)}</h3>
+      <p class="listing-description">${escapeHTML(item.description)}</p>
+      <a class="listing-url" href="${escapeHTML(item.url)}" target="_blank" rel="noopener noreferrer nofollow">
+        <span class="url-text">${escapeHTML(host)}</span><span class="url-go" aria-hidden="true">↗</span>
+      </a>
+      <div class="listing-tags"><span class="listing-tag">${escapeHTML(category)}</span><span class="listing-tag">${escapeHTML(item.language.toUpperCase())}</span>${item.is_adult ? '<span class="listing-tag adult">18+</span>' : ""}</div>
+      <div class="listing-card-bottom">
+        <span class="verified-label ${item.is_verified ? "" : "unverified"}">${item.is_verified ? "✓ Admin verified" : "✓ Reviewed by admin"}</span>
+        ${score}
+      </div>
+      ${scoreNote}
+      ${verificationDetails}
+      <button class="card-report" type="button" data-report="${escapeHTML(item.id)}">Report a problem</button>
+      ${item.is_verified ? `<span class="visually-hidden">${steps} review checks passed. Admin review is not a guarantee of community content.</span>` : ""}
+    </article>`;
+}
+
+function buildFilterButton(label, value, active, className, icon = "") {
+  return `<button class="${className}${active ? " active" : ""}" type="button" data-filter="${escapeHTML(value)}">${icon}${escapeHTML(label)}</button>`;
+}
+
+function renderFilters() {
+  const platformContainer = $("#platform-filters");
+  platformContainer.innerHTML = [
+    buildFilterButton("All platforms", "", !state.platform, "platform-chip"),
+    ...Object.entries(state.meta.platforms).map(([key, label]) =>
+      buildFilterButton(label, key, state.platform === key, "platform-chip", platformBadge(key))),
+  ].join("");
+  const categoryContainer = $("#category-list");
+  categoryContainer.innerHTML = [
+    buildFilterButton("Everything", "", !state.category, "category-chip"),
+    ...Object.entries(state.meta.categories).map(([key, label]) =>
+      buildFilterButton(label, key, state.category === key, `category-chip${key === "adult" ? " adult-chip" : ""}`)),
+  ].join("");
+}
+
+function onFilterClick(event) {
+  const button = event.target.closest("[data-filter]");
+  if (!button) return;
+  const parent = button.parentElement;
+  const isPlatform = parent.id === "platform-filters";
+  if (button.dataset.filter === "adult" && !state.adultAccess) {
+    state.category = "adult";
+    renderFilters();
+    ageDialog.showModal();
+    return;
+  }
+  if (isPlatform) state.platform = button.dataset.filter;
+  else state.category = button.dataset.filter;
+  state.offset = 0;
+  renderFilters();
+  loadListings();
+}
+
+$("#platform-filters").addEventListener("click", onFilterClick);
+$("#category-list").addEventListener("click", onFilterClick);
+
+async function loadListings(append = false) {
+  const requestId = ++state.requestId;
+  if (!append) grid.innerHTML = '<div class="loading-state">Finding a few good places…</div>';
+  const params = new URLSearchParams({
+    limit: state.limit,
+    offset: append ? state.offset : 0,
+    sort: state.sort,
+  });
+  if (state.platform) params.set("platform", state.platform);
+  if (state.category && state.category !== "adult") params.set("category", state.category);
+  if (state.category === "adult") params.set("category", "adult");
+  if (state.query) params.set("q", state.query);
+  try {
+    const response = await fetch(`/api/listings?${params}`, { headers: { Accept: "application/json" } });
+    const data = await response.json();
+    if (requestId !== state.requestId) return;
+    if (!response.ok) throw new Error(data.detail || "Could not load the directory.");
+    state.total = data.total;
+    state.adultAccess = Boolean(data.adult_access);
+    if (append) grid.insertAdjacentHTML("beforeend", data.items.map(createListingCard).join(""));
+    else grid.innerHTML = data.items.map(createListingCard).join("");
+    count.textContent = data.total === 1 ? "1 community" : `${data.total} communities`;
+    emptyState.hidden = data.items.length !== 0 || append;
+    loadMore.hidden = state.offset + data.items.length >= state.total;
+    if (!state.total) count.textContent = "A little quiet here";
+    $("#active-filters").hidden = !(state.platform || state.category || state.query);
+  } catch (error) {
+    if (requestId !== state.requestId) return;
+    grid.innerHTML = `<div class="loading-state error-state">${escapeHTML(error.message)}<br><button class="button button-more" id="retry-listings" type="button">Try again</button></div>`;
+    $("#retry-listings")?.addEventListener("click", () => loadListings());
+  }
+}
+
+function openSubmitDialog() {
+  formError.hidden = true;
+  formSuccess.hidden = true;
+  submitDialog.showModal();
+}
+
+function setOptions(select, entries) {
+  const placeholder = select.options[0];
+  select.replaceChildren(placeholder);
+  for (const [key, label] of Object.entries(entries)) {
+    const option = document.createElement("option");
+    option.value = key;
+    option.textContent = label;
+    select.append(option);
+  }
+}
+
+async function loadMeta() {
+  const response = await fetch("/api/meta");
+  if (!response.ok) throw new Error("Could not load directory settings.");
+  state.meta = await response.json();
+  renderFilters();
+  setOptions(form.elements.platform, state.meta.platforms);
+  setOptions(form.elements.kind, state.meta.kinds);
+  setOptions(form.elements.category, state.meta.categories);
+  if (state.meta.contact_email) {
+    const contactLink = $("#contact-link");
+    contactLink.href = `mailto:${encodeURIComponent(state.meta.contact_email)}`;
+    contactLink.textContent = "Contact";
+  }
+  configureAds(state.meta.ads);
+  await loadListings();
+}
+
+function configureAds(ads) {
+  const slot = $("#ad-slot");
+  if (!ads?.enabled || !/^ca-pub-\d{8,24}$/.test(ads.client_id) || !/^\d+$/.test(ads.directory_slot)) {
+    slot.hidden = true;
+    return;
+  }
+  slot.hidden = false;
+  slot.replaceChildren();
+  const label = document.createElement("span");
+  label.textContent = "SPONSORED";
+  const ad = document.createElement("ins");
+  ad.className = "adsbygoogle";
+  ad.style.display = "block";
+  ad.dataset.adClient = ads.client_id;
+  ad.dataset.adSlot = ads.directory_slot;
+  ad.dataset.adFormat = "auto";
+  ad.dataset.fullWidthResponsive = "true";
+  slot.append(label, ad);
+  if (!document.querySelector('script[data-gather-ads]')) {
+    const script = document.createElement("script");
+    script.async = true;
+    script.crossOrigin = "anonymous";
+    script.dataset.gatherAds = "true";
+    script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(ads.client_id)}`;
+    document.head.append(script);
+    script.addEventListener("load", () => {
+      try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch { /* The ad provider can block an unapproved account. */ }
+    }, { once: true });
+  } else {
+    try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch { /* The ad provider can block an unapproved account. */ }
+  }
+}
+
+$("#search-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  state.query = $("#search-input").value.trim();
+  state.offset = 0;
+  loadListings();
+  $("#discover").scrollIntoView({ behavior: "smooth" });
+});
+
+$("#sort-select").addEventListener("change", () => {
+  state.sort = $("#sort-select").value;
+  state.offset = 0;
+  loadListings();
+});
+
+loadMore.addEventListener("click", () => {
+  state.offset += state.limit;
+  loadListings(true);
+});
+
+["#open-submit-top", "#open-submit-banner", "#open-submit-empty"].forEach((selector) => {
+  $(selector).addEventListener("click", openSubmitDialog);
+});
+$("#close-submit").addEventListener("click", () => submitDialog.close());
+submitDialog.addEventListener("click", (event) => {
+  if (event.target === submitDialog) submitDialog.close();
+});
+
+form.elements.description.addEventListener("input", () => {
+  $("#description-count").textContent = form.elements.description.value.length;
+});
+
+form.elements.category.addEventListener("change", () => {
+  if (form.elements.category.value === "adult") form.elements.is_adult.checked = true;
+});
+form.elements.is_adult.addEventListener("change", () => {
+  if (form.elements.is_adult.checked) form.elements.category.value = "adult";
+});
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  formError.hidden = true;
+  formSuccess.hidden = true;
+  const button = $("#submit-button");
+  button.disabled = true;
+  button.textContent = "Sending for review…";
+  const data = Object.fromEntries(new FormData(form));
+  data.is_adult = form.elements.is_adult.checked;
+  try {
+    const response = await fetch("/api/submissions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(data),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || "Your link could not be submitted.");
+    formSuccess.hidden = false;
+    formSuccess.textContent = result.message;
+    form.reset();
+    $("#description-count").textContent = "0";
+  } catch (error) {
+    formError.hidden = false;
+    formError.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'Send for review <span aria-hidden="true">→</span>';
+  }
+});
+
+$("#confirm-age").addEventListener("click", async () => {
+  const button = $("#confirm-age");
+  const error = $("#age-error");
+  error.hidden = true;
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/adult/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirmed: true }),
+    });
+    if (!response.ok) throw new Error("We could not save your age confirmation. Please try again.");
+    state.adultAccess = true;
+    ageDialog.close();
+    if (state.category === "adult") {
+      renderFilters();
+      loadListings();
+    }
+  } catch (requestError) {
+    error.textContent = requestError.message;
+    error.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#menu-toggle").addEventListener("click", () => {
+  const nav = document.querySelector(".header-nav");
+  const open = nav.classList.toggle("open");
+  $("#menu-toggle").setAttribute("aria-expanded", String(open));
+});
+
+document.addEventListener("click", (event) => {
+  const reportButton = event.target.closest("[data-report]");
+  if (!reportButton) return;
+  reportForm.reset();
+  reportForm.elements.listing_id.value = reportButton.dataset.report;
+  $("#report-error").hidden = true;
+  $("#report-success").hidden = true;
+  reportDialog.showModal();
+});
+
+$("#close-report").addEventListener("click", () => reportDialog.close());
+reportDialog.addEventListener("click", (event) => {
+  if (event.target === reportDialog) reportDialog.close();
+});
+reportForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const errorBox = $("#report-error");
+  const successBox = $("#report-success");
+  errorBox.hidden = true;
+  successBox.hidden = true;
+  const submitButton = reportForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  const payload = Object.fromEntries(new FormData(reportForm));
+  try {
+    const response = await fetch("/api/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || "Your report could not be sent.");
+    successBox.hidden = false;
+    successBox.textContent = result.message;
+    reportForm.reset();
+  } catch (error) {
+    errorBox.hidden = false;
+    errorBox.textContent = error.message;
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+$("#decline-age").addEventListener("click", () => {
+  ageDialog.close();
+  if (state.category === "adult") {
+    state.category = "";
+    renderFilters();
+  }
+});
+
+loadMeta().catch((error) => {
+  grid.innerHTML = `<div class="loading-state error-state">${escapeHTML(error.message)}</div>`;
+});

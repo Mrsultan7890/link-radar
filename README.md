@@ -40,6 +40,22 @@ Use one worker: SQLite and the Telegram long-polling bot are designed for one
 app process. The site is served at `/`; API health is `/healthz`. There is no
 web admin panel: moderation happens in the configured Telegram review group.
 
+## Search and legal pages
+
+The site publishes eleven focused, informational discovery guides under
+`/guides/`. They are intentionally omitted from visible site navigation and
+guide-to-guide links; search crawlers can discover them through `/sitemap.xml`,
+which is referenced from `/robots.txt`. The guides cover general chat groups and Telegram,
+WhatsApp, Discord, Signal, study, language-exchange, gaming, local, and
+adult-community discovery. Adult-related pages are informational safety
+guides: Gather does not host videos or provide direct adult video-file links.
+
+The public `/privacy` and `/terms` pages describe the directory's data
+handling, adult-access cookie, third-party links, and basic use rules. Set
+`PUBLIC_BASE_URL` to the canonical public HTTPS origin in production so
+sitemap and canonical URLs point to the deployed site. Sitemap presence helps
+crawlers find pages but does not guarantee indexing or ranking.
+
 ## What reviewers can do in Telegram
 
 Every submitted listing stays private until reviewed. The bot message includes
