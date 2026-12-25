@@ -23,6 +23,30 @@ def _submission(**overrides):
     return payload
 
 
+def test_favicon_is_linked_on_every_html_page():
+    paths = [
+        "/",
+        "/about",
+        "/privacy",
+        "/terms",
+        "/guidelines",
+        *(f"/guides/{slug}" for slug in main.GUIDE_SLUGS),
+    ]
+    with TestClient(main.app) as client:
+        for path in paths:
+            response = client.get(path)
+            assert response.status_code == 200
+            assert (
+                '<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">'
+                in response.text
+            )
+
+        icon = client.get("/static/favicon.svg")
+        assert icon.status_code == 200
+        assert icon.headers["content-type"].startswith("image/svg+xml")
+        assert b"<svg" in icon.content
+
+
 def test_submissions_remain_private_until_approved(tmp_path, monkeypatch):
     database = Database(str(tmp_path / "directory.db"))
     monkeypatch.setattr(main, "database", database)
