@@ -66,6 +66,9 @@ function createListingCard(item) {
       <a class="listing-url" href="${escapeHTML(item.url)}" target="_blank" rel="noopener noreferrer nofollow">
         <span class="url-text">${escapeHTML(host)}</span><span class="url-go" aria-hidden="true">↗</span>
       </a>
+      <a class="button button-primary listing-join" href="${escapeHTML(item.url)}" target="_blank" rel="noopener noreferrer nofollow" aria-label="Join ${escapeHTML(item.title)} on ${escapeHTML(platform)}">
+        Join <span aria-hidden="true">↗</span>
+      </a>
       <div class="listing-tags"><span class="listing-tag">${escapeHTML(category)}</span><span class="listing-tag">${escapeHTML(item.language.toUpperCase())}</span>${item.is_adult ? '<span class="listing-tag adult">18+</span>' : ""}</div>
       <div class="listing-card-bottom">
         <span class="verified-label ${item.is_verified ? "" : "unverified"}">${item.is_verified ? "✓ Admin verified" : "✓ Reviewed by admin"}</span>
