@@ -3,7 +3,15 @@
 Gather is a small, independent directory for public chat groups, channels,
 communities, and bots. The public site is plain HTML/CSS/JavaScript; the API is
 Python/FastAPI; listing, review, and report data live in one capped SQLite
-database. No profile images or remote page assets are stored.
+database. Profile images are never downloaded or stored by Gather.
+
+For approved listings, a bounded preview worker reads public metadata from
+supported platform pages and stores only a validated remote image URL. The
+visitor's browser loads that image directly from the platform's CDN; if a
+platform does not expose a valid preview image, the card uses its platform icon.
+Previews are refreshed daily. Preview availability depends on each platform's
+public page; a preview is omitted when metadata is absent, generic, expired, or
+hosted outside the platform's approved image domains.
 
 ## Run locally
 

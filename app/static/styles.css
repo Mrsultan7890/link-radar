@@ -120,6 +120,7 @@ button { cursor: pointer; }
 .listing-card { min-width: 0; position: relative; display: flex; flex-direction: column; padding: 18px; border: 1px solid #e9ebe6; border-radius: 13px; background: #fff; transition: transform .2s, box-shadow .2s, border-color .2s; }
 .listing-card:hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(31,48,40,.08); border-color: #d5dfd7; }
 .listing-card-top { display: flex; align-items: center; gap: 9px; }
+.listing-avatar { width: 38px; height: 38px; flex: 0 0 38px; border: 1px solid #e9ebe6; border-radius: 50%; background: #f3f5f0; object-fit: cover; }
 .listing-platform { color: #758078; font-size: 10px; font-weight: 600; }
 .listing-type { margin-left: auto; color: #909991; font-size: 9px; text-transform: uppercase; letter-spacing: .7px; }
 .listing-title { margin: 17px 0 7px; font: 700 17px/1.28 ui-sans-serif, system-ui, sans-serif; letter-spacing: -.35px; }

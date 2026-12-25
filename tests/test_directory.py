@@ -1,11 +1,12 @@
 import asyncio
+import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
 
 import app.main as main
 from app.catalog import DEFAULT_CHECKS
-from app.database import SQLITE_RESERVE_BYTES, Database, StorageLimitError
+from app.database import SQLITE_RESERVE_BYTES, SCHEMA, Database, StorageLimitError
 
 
 def _submission(**overrides):
@@ -70,6 +71,70 @@ def test_adult_listings_are_hidden_until_cookie_confirmation(tmp_path, monkeypat
         response = client.get("/api/listings?category=adult")
         assert response.json()["items"][0]["id"] == listing_id
         assert response.json()["items"][0]["score"] == 82
+
+
+def test_public_listing_includes_only_allowlisted_preview_urls(tmp_path, monkeypatch):
+    database = Database(str(tmp_path / "directory.db"))
+    monkeypatch.setattr(main, "database", database)
+    monkeypatch.setattr(main, "_submission_windows", {})
+    with TestClient(main.app) as client:
+        submitted = client.post("/api/submissions", json=_submission()).json()
+    checks = {key: True for key in DEFAULT_CHECKS}
+    asyncio.run(
+        database.review_listing(
+            submitted["id"],
+            action="approve",
+            score=None,
+            score_note="",
+            is_verified=False,
+            checks=checks,
+            adult=False,
+            category="technology",
+        )
+    )
+    asyncio.run(
+        database.set_listing_preview(
+            submitted["id"],
+            image_url="https://cdn5.telesco.pe/file/community.jpg",
+            checked_at="2026-01-01T00:00:00+00:00",
+        )
+    )
+    with TestClient(main.app) as client:
+        listing = client.get("/api/listings").json()["items"][0]
+        assert listing["preview_image_url"] == "https://cdn5.telesco.pe/file/community.jpg"
+
+    asyncio.run(
+        database.set_listing_preview(
+            submitted["id"],
+            image_url="https://attacker.example/tracker.jpg",
+            checked_at="2026-01-02T00:00:00+00:00",
+        )
+    )
+    with TestClient(main.app) as client:
+        listing = client.get("/api/listings").json()["items"][0]
+        assert listing["preview_image_url"] is None
+
+
+def test_existing_database_migrates_preview_metadata_columns(tmp_path):
+    database_path = tmp_path / "directory.db"
+    old_schema = SCHEMA.replace(
+        "    telegram_notified_at TEXT,\n"
+        "    preview_image_url TEXT,\n"
+        "    preview_checked_at TEXT\n",
+        "    telegram_notified_at TEXT\n",
+    )
+    with sqlite3.connect(database_path) as connection:
+        connection.executescript(old_schema)
+
+    database = Database(str(database_path))
+    asyncio.run(database.initialize())
+
+    with sqlite3.connect(database_path) as connection:
+        columns = {
+            row[1]
+            for row in connection.execute("PRAGMA table_info(listings)").fetchall()
+        }
+    assert {"preview_image_url", "preview_checked_at"} <= columns
 
 
 def test_reports_are_created_only_for_published_listings(tmp_path, monkeypatch):

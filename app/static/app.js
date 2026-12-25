@@ -42,6 +42,9 @@ function createListingCard(item) {
   const platform = state.meta.platforms[item.platform] || item.platform;
   const category = state.meta.categories[item.category] || item.category;
   const kind = state.meta.kinds[item.kind] || item.kind;
+  const previewImage = item.preview_image_url
+    ? `<img class="listing-avatar" src="${escapeHTML(item.preview_image_url)}" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+    : "";
   let host = "";
   try { host = new URL(item.url).host; } catch { host = "Community link"; }
   const steps = item.verification_steps?.length || 0;
@@ -54,6 +57,7 @@ function createListingCard(item) {
     <article class="listing-card">
       <div class="listing-card-top">
         <span class="platform-badge badge-${escapeHTML(item.platform)}">${platformLetter(item.platform)}</span>
+        ${previewImage}
         <span class="listing-platform">${escapeHTML(platform)}</span>
         <span class="listing-type">${escapeHTML(kind)}</span>
       </div>
@@ -113,6 +117,9 @@ function onFilterClick(event) {
 
 $("#platform-filters").addEventListener("click", onFilterClick);
 $("#category-list").addEventListener("click", onFilterClick);
+grid.addEventListener("error", (event) => {
+  if (event.target.matches?.(".listing-avatar")) event.target.hidden = true;
+}, true);
 
 async function loadListings(append = false) {
   const requestId = ++state.requestId;

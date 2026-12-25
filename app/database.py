@@ -36,7 +36,9 @@ CREATE TABLE IF NOT EXISTS listings (
     checks_json TEXT NOT NULL,
     submitted_at TEXT NOT NULL,
     reviewed_at TEXT,
-    telegram_notified_at TEXT
+    telegram_notified_at TEXT,
+    preview_image_url TEXT,
+    preview_checked_at TEXT
 );
 CREATE INDEX IF NOT EXISTS listings_public_idx
     ON listings(status, is_adult, category, platform, submitted_at DESC);
@@ -135,6 +137,10 @@ class Database:
             }
             if "telegram_notified_at" not in listing_columns:
                 await db.execute("ALTER TABLE listings ADD COLUMN telegram_notified_at TEXT")
+            if "preview_image_url" not in listing_columns:
+                await db.execute("ALTER TABLE listings ADD COLUMN preview_image_url TEXT")
+            if "preview_checked_at" not in listing_columns:
+                await db.execute("ALTER TABLE listings ADD COLUMN preview_checked_at TEXT")
             report_columns = {
                 row["name"]
                 for row in await (await db.execute("PRAGMA table_info(listing_reports)")).fetchall()
@@ -284,6 +290,46 @@ class Database:
                 (listing_id,),
             )).fetchone()
         return self._row_to_dict(row) if row else None
+
+    async def preview_candidates(
+        self,
+        *,
+        checked_before: str,
+        limit: int = 5,
+    ) -> list[dict[str, Any]]:
+        async with self.connect() as db:
+            rows = await (await db.execute(
+                """
+                SELECT * FROM listings
+                WHERE status='approved'
+                  AND (preview_checked_at IS NULL OR preview_checked_at < ?)
+                ORDER BY COALESCE(preview_checked_at, reviewed_at, submitted_at) ASC
+                LIMIT ?
+                """,
+                (checked_before, limit),
+            )).fetchall()
+        return [self._row_to_dict(row) for row in rows]
+
+    async def set_listing_preview(
+        self,
+        listing_id: str,
+        *,
+        image_url: str | None,
+        checked_at: str,
+    ) -> None:
+        if image_url is not None and len(image_url) > 2_048:
+            raise ValueError("Preview image URL is too long.")
+        async with self._write_lock:
+            async with self.connect() as db:
+                await db.execute(
+                    """
+                    UPDATE listings
+                    SET preview_image_url = ?, preview_checked_at = ?
+                    WHERE id = ? AND status = 'approved'
+                    """,
+                    (image_url, checked_at, listing_id),
+                )
+                await db.commit()
 
     async def pending_listing_notifications(self, limit: int = 20) -> list[dict[str, Any]]:
         async with self.connect() as db:

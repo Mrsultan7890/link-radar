@@ -133,12 +133,16 @@ def validate_platform_url(platform: str, raw_url: str) -> ValidatedLink:
     return ValidatedLink(platform=platform, url=canonical, host=host)
 
 
-async def _resolve_public_addresses(host: str) -> list[str]:
+async def resolve_public_addresses(
+    host: str,
+    *,
+    timeout: float = CHECK_TIMEOUT_SECONDS,
+) -> list[str]:
     loop = asyncio.get_running_loop()
     try:
         results = await asyncio.wait_for(
             loop.getaddrinfo(host, 443, type=socket.SOCK_STREAM),
-            timeout=CHECK_TIMEOUT_SECONDS,
+            timeout=timeout,
         )
     except (OSError, asyncio.TimeoutError) as exc:
         raise LinkValidationError("The platform host could not be checked right now.") from exc
@@ -156,7 +160,7 @@ async def check_link_reachability(
     link: ValidatedLink,
 ) -> dict[str, str | int | bool]:
     try:
-        addresses = await _resolve_public_addresses(link.host)
+        addresses = await resolve_public_addresses(link.host)
         parsed = urlsplit(link.url)
         target = quote(parsed.path or "/", safe="/%:@!$&'()*+,;=-._~")
         if parsed.query:

@@ -38,6 +38,7 @@ from app.catalog import (
 from app.config import settings
 from app.database import StorageLimitError, database
 from app.links import LinkValidationError, validate_platform_url
+from app.previews import is_allowed_preview_image_url, preview_worker
 from app.telegram import notification_worker, run_review_bot
 
 logging.basicConfig(level=logging.INFO)
@@ -108,15 +109,20 @@ async def lifespan(app: FastAPI):
         if settings.telegram_review_enabled
         else None
     )
+    previews_task = (
+        asyncio.create_task(preview_worker())
+        if settings.telegram_review_enabled
+        else None
+    )
     if not settings.telegram_review_enabled:
         logger.warning("Telegram moderation is not configured; production requires it.")
     try:
         yield
     finally:
-        for task in (bot_task, outbox_task):
+        for task in (bot_task, outbox_task, previews_task):
             if task is not None:
                 task.cancel()
-        for task in (bot_task, outbox_task):
+        for task in (bot_task, outbox_task, previews_task):
             if task is not None:
                 try:
                     await task
@@ -241,6 +247,9 @@ async def _rate_limit_submission(request: Request) -> None:
 
 def _public_listing(item: dict[str, Any]) -> dict[str, Any]:
     checks = item["checks"]
+    preview_image_url = item.get("preview_image_url")
+    if not is_allowed_preview_image_url(item["platform"], preview_image_url):
+        preview_image_url = None
     return {
         "id": item["id"],
         "platform": item["platform"],
@@ -254,6 +263,7 @@ def _public_listing(item: dict[str, Any]) -> dict[str, Any]:
         "is_verified": item["is_verified"],
         "score": item["score"],
         "score_note": item["score_note"],
+        "preview_image_url": preview_image_url,
         "verification_steps": [
             VERIFICATION_LABELS[key]
             for key, passed in checks.items()

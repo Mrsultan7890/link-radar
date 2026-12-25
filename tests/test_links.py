@@ -66,7 +66,7 @@ def test_reachability_pins_validated_ip_and_keeps_tls_hostname(monkeypatch):
     async def fake_resolve(host):
         return ["203.0.113.4"]
 
-    monkeypatch.setattr(links, "_resolve_public_addresses", fake_resolve)
+    monkeypatch.setattr(links, "resolve_public_addresses", fake_resolve)
     monkeypatch.setattr(asyncio, "open_connection", fake_open_connection)
 
     result = asyncio.run(check_link_reachability(link))
@@ -104,7 +104,7 @@ def test_reachability_never_follows_redirects(monkeypatch):
     async def fake_resolve(host):
         return ["203.0.113.4"]
 
-    monkeypatch.setattr(links, "_resolve_public_addresses", fake_resolve)
+    monkeypatch.setattr(links, "resolve_public_addresses", fake_resolve)
     monkeypatch.setattr(asyncio, "open_connection", fake_open_connection)
 
     result = asyncio.run(check_link_reachability(link))
@@ -124,7 +124,7 @@ def test_dns_with_private_addresses_is_rejected(monkeypatch):
     monkeypatch.setattr(links.asyncio, "get_running_loop", lambda: FakeLoop())
 
     async def resolve():
-        await links._resolve_public_addresses("t.me")
+        await links.resolve_public_addresses("t.me")
 
     with pytest.raises(LinkValidationError, match="non-public"):
         asyncio.run(resolve())
