@@ -79,3 +79,13 @@ def test_home_privacy_and_terms_have_search_metadata(tmp_path, monkeypatch):
     assert "<h1>Privacy policy</h1>" in privacy.text
     assert "<h1>Terms of use</h1>" in terms.text
     assert 'rel="canonical" href="https://gather.example/privacy"' in privacy.text
+
+
+def test_google_site_verification_file_is_served_from_root(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "database", Database(str(tmp_path / "directory.db")))
+
+    with TestClient(main.app) as client:
+        response = client.get("/googlec2c76dcefaf4640e.html")
+
+    assert response.status_code == 200
+    assert response.content == main.GOOGLE_VERIFICATION_FILE.read_bytes()

@@ -18,7 +18,7 @@ from fastapi import (
     Request,
     Response,
 )
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
@@ -44,6 +44,9 @@ from app.telegram import notification_worker, run_review_bot
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).parent / "static"
+GOOGLE_VERIFICATION_FILE = (
+    Path(__file__).resolve().parent.parent / "googlec2c76dcefaf4640e.html"
+)
 GUIDE_DIR = STATIC_DIR / "guides"
 GUIDE_SLUGS = (
     "find-chat-groups",
@@ -280,6 +283,11 @@ def _secure_cookie() -> bool:
 @app.get("/")
 async def home():
     return _html_page(STATIC_DIR / "index.html", "/")
+
+
+@app.get("/googlec2c76dcefaf4640e.html", include_in_schema=False)
+async def google_site_verification():
+    return FileResponse(GOOGLE_VERIFICATION_FILE, media_type="text/html")
 
 
 def _canonical_url(path: str) -> str:
