@@ -89,3 +89,13 @@ def test_google_site_verification_file_is_served_from_root(tmp_path, monkeypatch
 
     assert response.status_code == 200
     assert response.content == main.GOOGLE_VERIFICATION_FILE.read_bytes()
+
+
+def test_yandex_site_verification_file_is_served_from_root(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "database", Database(str(tmp_path / "directory.db")))
+
+    with TestClient(main.app) as client:
+        response = client.get("/yandex_673054a44074aca1.html")
+
+    assert response.status_code == 200
+    assert response.content == main.YANDEX_VERIFICATION_FILE.read_bytes()

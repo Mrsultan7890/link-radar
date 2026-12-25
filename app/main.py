@@ -47,6 +47,9 @@ STATIC_DIR = Path(__file__).parent / "static"
 GOOGLE_VERIFICATION_FILE = (
     Path(__file__).resolve().parent.parent / "googlec2c76dcefaf4640e.html"
 )
+YANDEX_VERIFICATION_FILE = (
+    Path(__file__).resolve().parent.parent / "yandex_673054a44074aca1.html"
+)
 GUIDE_DIR = STATIC_DIR / "guides"
 GUIDE_SLUGS = (
     "find-chat-groups",
@@ -288,6 +291,11 @@ async def home():
 @app.get("/googlec2c76dcefaf4640e.html", include_in_schema=False)
 async def google_site_verification():
     return FileResponse(GOOGLE_VERIFICATION_FILE, media_type="text/html")
+
+
+@app.get("/yandex_673054a44074aca1.html", include_in_schema=False)
+async def yandex_site_verification():
+    return FileResponse(YANDEX_VERIFICATION_FILE, media_type="text/html")
 
 
 def _canonical_url(path: str) -> str:
