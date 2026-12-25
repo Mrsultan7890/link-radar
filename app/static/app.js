@@ -186,6 +186,7 @@ async function loadMeta() {
   }
   configureAds(state.meta.ads);
   await loadListings();
+  if (!state.adultAccess) ageDialog.showModal();
 }
 
 function configureAds(ads) {
@@ -303,10 +304,8 @@ $("#confirm-age").addEventListener("click", async () => {
     if (!response.ok) throw new Error("We could not save your age confirmation. Please try again.");
     state.adultAccess = true;
     ageDialog.close();
-    if (state.category === "adult") {
-      renderFilters();
-      loadListings();
-    }
+    renderFilters();
+    loadListings();
   } catch (requestError) {
     error.textContent = requestError.message;
     error.hidden = false;

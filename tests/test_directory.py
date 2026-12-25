@@ -39,7 +39,7 @@ def test_submissions_remain_private_until_approved(tmp_path, monkeypatch):
     assert asyncio.run(database.get_listing(listing_id))["status"] == "pending"
 
 
-def test_adult_listings_are_hidden_until_cookie_confirmation(tmp_path, monkeypatch):
+def test_adult_listings_join_everything_after_cookie_confirmation(tmp_path, monkeypatch):
     database = Database(str(tmp_path / "directory.db"))
     monkeypatch.setattr(main, "database", database)
     monkeypatch.setattr(main, "_submission_windows", {})
@@ -64,10 +64,13 @@ def test_adult_listings_are_hidden_until_cookie_confirmation(tmp_path, monkeypat
         )
     )
     with TestClient(main.app) as client:
+        assert client.get("/api/listings").json()["items"] == []
         assert client.get("/api/listings?category=adult").json()["items"] == []
         assert client.post("/api/adult/confirm", json={"confirmed": True}).json() == {
             "adult_access": True
         }
+        everything = client.get("/api/listings")
+        assert everything.json()["items"][0]["id"] == listing_id
         response = client.get("/api/listings?category=adult")
         assert response.json()["items"][0]["id"] == listing_id
         assert response.json()["items"][0]["score"] == 82

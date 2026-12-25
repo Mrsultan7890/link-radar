@@ -114,9 +114,12 @@ Peer support, Bots & tools, Adult (18+), and Other. Admins can correct a
 category in Telegram.
 
 Adult listings are clearly labeled and remain hidden until a visitor confirms
-they are 18 or older. The confirmation is a signed, HTTP-only cookie that
-expires after 30 days. Every adult listing still goes through the same human
-review. No explicit thumbnails or profile images are collected.
+they are 18 or older in the age prompt. After confirmation, adult
+listings appear alongside other results in Everything; the Adult (18+) category
+can still be used to filter them. Choosing to continue without adult listings
+keeps them hidden. The confirmation is a signed, HTTP-only cookie that expires
+after 30 days. Every adult listing still goes through the same human review. No
+explicit thumbnails or profile images are collected.
 
 ## Storage and server limits
 
