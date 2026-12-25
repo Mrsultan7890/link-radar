@@ -1,0 +1,124 @@
+# Gather
+
+Gather is a small, independent directory for public chat groups, channels,
+communities, and bots. The public site is plain HTML/CSS/JavaScript; the API is
+Python/FastAPI; listing, review, and report data live in one capped SQLite
+database. No profile images or remote page assets are stored.
+
+## Run locally
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Put the generated value in `SESSION_SECRET`. Configure a Telegram bot before
+accepting live submissions:
+
+1. Create a bot with BotFather and put its token in `TELEGRAM_BOT_TOKEN`.
+2. Add the bot to a private review group and set `TELEGRAM_REVIEW_CHAT_ID` to
+   that group's chat ID.
+3. Set `TELEGRAM_ADMIN_IDS` to the comma-separated numeric Telegram user IDs
+   allowed to review links.
+4. Set `PUBLIC_BASE_URL` to the public HTTPS address when deployed.
+
+Keep `.env` private. The Telegram bot token is a credential; it is used only to
+send review messages and poll authorized review actions. No platform API keys
+are needed to recognize the supported public link formats.
+If group privacy is enabled in BotFather, address commands explicitly, for
+example `/score@YourBotUsername <listing-id> <score>`; the bot does not need
+Telegram administrator privileges.
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port 8080 --workers 1
+```
+
+Use one worker: SQLite and the Telegram long-polling bot are designed for one
+app process. The site is served at `/`; API health is `/healthz`. There is no
+web admin panel: moderation happens in the configured Telegram review group.
+
+## What reviewers can do in Telegram
+
+Every submitted listing stays private until reviewed. The bot message includes
+the submitted title, short description, selected platform/category/language,
+public URL, and review controls. Authorized admins can:
+
+- Run a constrained reachability check. It requests only an allowlisted
+  platform domain, resolves and connects only to public IP addresses, preserves
+  the platform hostname for TLS verification, follows no redirects, reads at
+  most 8 KiB of response headers, and has a short timeout. It does not read
+  response bodies, fetch arbitrary URLs, download files, or decide whether a
+  community's content is safe.
+- Mark review checks for link access, title/description, category/language,
+  adult labeling, and obvious spam/scams.
+- Select a quick score or set any score from 0–100 with
+  `/score <listing-id> <score>`. Add a short public note with
+  `/note <listing-id> <note>`.
+- Approve or reject a suggestion, mark an approved listing admin-verified
+  after all checks are complete, or respond to a public report.
+- Check the local database quota with `/storage`.
+
+“Admin-verified” and the score are editorial labels, not a security
+certification, safety guarantee, or endorsement by a chat platform. Public
+listings show completed review checks and the current score.
+
+## Supported links
+
+Links must use HTTPS and an exact supported public platform host. The server
+normalizes and validates the URL structure before storing it. Current formats:
+
+- Telegram: `t.me` / `telegram.me` public usernames, `+` invites,
+  `joinchat` invites, and public `s/` pages.
+- WhatsApp: `chat.whatsapp.com` invites, `whatsapp.com/channel` pages, and
+  `wa.me` links.
+- Discord: `discord.gg` invites and `discord.com/invite` links.
+- Signal: `signal.group` and `signal.me` invite links.
+
+Platform formats change over time; unsupported or expired links can still be
+reported for a manual decision. A successful format or HTTP check is not proof
+of the content or identity behind a link.
+
+## Categories and adult listings
+
+The directory supports Technology, Education, Entertainment, Gaming, News,
+Business, Jobs & careers, Money & finance, Health & wellness, Hobbies,
+Lifestyle, Travel, Local communities, Language learning, Family & parenting,
+Peer support, Bots & tools, Adult (18+), and Other. Admins can correct a
+category in Telegram.
+
+Adult listings are clearly labeled and remain hidden until a visitor confirms
+they are 18 or older. The confirmation is a signed, HTTP-only cookie that
+expires after 30 days. Every adult listing still goes through the same human
+review. No explicit thumbnails or profile images are collected.
+
+## Storage and server limits
+
+`DATABASE_MAX_BYTES` defaults to 500 MiB and cannot be configured above that
+limit. SQLite applies a page cap, the app reserves space for WAL files, and
+submission/report writes fail explicitly near the cap instead of deleting
+listings. Audit records are bounded to 5,000 rows and 30 days; resolved reports
+are also pruned after 30 days. There are no per-click logs or image files.
+
+The 500 MiB SQLite limit is for the database, not all server storage. Keep
+backups, logs, the virtual environment, and deployment files inside the
+remaining disk budget; keep backups off-server when possible. The app bounds
+request bodies, search page sizes, per-IP submission/report requests, link
+check time, and link check response bytes for a small server.
+
+## Ads
+
+Ad code is not loaded unless both `ADSENSE_CLIENT_ID` and
+`ADSENSE_SLOT_DIRECTORY` are configured. Use only publisher values issued to
+the site after ad-network approval. When configured, the directory shows a
+clearly labeled sponsored placement. Ads are optional and do not guarantee
+revenue; the provider may use its own cookies and privacy policy.
+
+## Tests
+
+```bash
+pytest -q
+```
+# link-radar
