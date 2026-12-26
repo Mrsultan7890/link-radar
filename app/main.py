@@ -269,6 +269,7 @@ def _public_listing(item: dict[str, Any]) -> dict[str, Any]:
         "is_verified": item["is_verified"],
         "score": item["score"],
         "score_note": item["score_note"],
+        "invite_opens_7d": item["invite_opens_7d"],
         "preview_image_url": preview_image_url,
         "verification_steps": [
             VERIFICATION_LABELS[key]
@@ -417,7 +418,7 @@ async def public_listings(
     platform: str | None = Query(default=None, max_length=16),
     language: str | None = Query(default=None, max_length=16),
     q: str | None = Query(default=None, max_length=80),
-    sort: Literal["curated", "newest"] = "curated",
+    sort: Literal["curated", "newest", "popular"] = "curated",
     limit: int = Query(default=24, ge=1, le=48),
     offset: int = Query(default=0, ge=0, le=100_000),
 ):
@@ -455,6 +456,21 @@ async def public_listing(listing_id: str, request: Request):
     if item["is_adult"] and not has_adult_access(request):
         raise HTTPException(status_code=404, detail="Listing not found.")
     return _public_listing(item)
+
+
+@app.post("/api/listings/{listing_id}/invite-open")
+async def record_invite_open(listing_id: str, request: Request):
+    listing = await database.get_listing(listing_id)
+    if (
+        listing is None
+        or listing["status"] != "approved"
+        or (listing["is_adult"] and not has_adult_access(request))
+    ):
+        raise HTTPException(status_code=404, detail="Listing not found.")
+    invite_opens_7d = await database.record_invite_open(listing_id)
+    if invite_opens_7d is None:
+        raise HTTPException(status_code=404, detail="Listing not found.")
+    return {"invite_opens_7d": invite_opens_7d}
 
 
 @app.post("/api/submissions", status_code=202)

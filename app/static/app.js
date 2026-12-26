@@ -53,6 +53,7 @@ function createListingCard(item) {
   const verificationDetails = item.verification_steps?.length
     ? `<span class="score-note">Checked: ${item.verification_steps.map(escapeHTML).join(" · ")}</span>`
     : "";
+  const inviteOpens = Number(item.invite_opens_7d) || 0;
   return `
     <article class="listing-card">
       <div class="listing-card-top">
@@ -66,9 +67,10 @@ function createListingCard(item) {
       <a class="listing-url" href="${escapeHTML(item.url)}" target="_blank" rel="noopener noreferrer nofollow">
         <span class="url-text">${escapeHTML(host)}</span><span class="url-go" aria-hidden="true">↗</span>
       </a>
-      <a class="button button-primary listing-join" href="${escapeHTML(item.url)}" target="_blank" rel="noopener noreferrer nofollow" aria-label="Join ${escapeHTML(item.title)} on ${escapeHTML(platform)}">
+      <a class="button button-primary listing-join" href="${escapeHTML(item.url)}" data-listing-id="${escapeHTML(item.id)}" target="_blank" rel="noopener noreferrer nofollow" aria-label="Join ${escapeHTML(item.title)} on ${escapeHTML(platform)}">
         Join <span aria-hidden="true">↗</span>
       </a>
+      <div class="listing-popularity" aria-label="${inviteOpens} invite opens in the last 7 days"><strong data-invite-open-count>${new Intl.NumberFormat().format(inviteOpens)}</strong> invite opens · 7 days</div>
       <div class="listing-tags"><span class="listing-tag">${escapeHTML(category)}</span><span class="listing-tag">${escapeHTML(item.language.toUpperCase())}</span>${item.is_adult ? '<span class="listing-tag adult">18+</span>' : ""}</div>
       <div class="listing-card-bottom">
         <span class="verified-label ${item.is_verified ? "" : "unverified"}">${item.is_verified ? "✓ Admin verified" : "✓ Reviewed by admin"}</span>
@@ -123,6 +125,31 @@ $("#category-list").addEventListener("click", onFilterClick);
 grid.addEventListener("error", (event) => {
   if (event.target.matches?.(".listing-avatar")) event.target.hidden = true;
 }, true);
+grid.addEventListener("click", (event) => {
+  const joinLink = event.target.closest?.(".listing-join");
+  if (!joinLink) return;
+  const listingId = joinLink.dataset.listingId;
+  if (!listingId) return;
+  fetch(`/api/listings/${encodeURIComponent(listingId)}/invite-open`, {
+    method: "POST",
+    headers: { Accept: "application/json" },
+    keepalive: true,
+  }).then(async (response) => {
+    if (!response.ok) throw new Error(`Invite-open count returned HTTP ${response.status}.`);
+    const data = await response.json();
+    const card = joinLink.closest(".listing-card");
+    const counter = card?.querySelector("[data-invite-open-count]");
+    if (!counter) return;
+    const countValue = Number(data.invite_opens_7d) || 0;
+    counter.textContent = new Intl.NumberFormat().format(countValue);
+    card.querySelector(".listing-popularity").setAttribute(
+      "aria-label",
+      `${countValue} invite opens in the last 7 days`,
+    );
+  }).catch((error) => {
+    console.error("Could not record invite open.", error);
+  });
+});
 
 async function loadListings(append = false) {
   const requestId = ++state.requestId;

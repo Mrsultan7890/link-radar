@@ -129,6 +129,8 @@ button { cursor: pointer; }
 .listing-url .url-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .listing-url .url-go { flex: 0 0 auto; color: var(--green); font-size: 13px; }
 .listing-join { width: 100%; min-height: 40px; margin-bottom: 13px; padding: 10px 14px; text-decoration: none; }
+.listing-popularity { margin: -5px 0 13px; color: #89918b; font-size: 10px; text-align: center; }
+.listing-popularity strong { color: var(--green); font-variant-numeric: tabular-nums; }
 .listing-tags { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 15px; }
 .listing-tag { border-radius: 5px; padding: 5px 7px; background: #f3f5f0; color: #778178; font-size: 9px; }
 .listing-tag.adult { background: #fbefec; color: #a65f50; font-weight: 700; }

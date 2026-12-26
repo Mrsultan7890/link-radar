@@ -13,6 +13,11 @@ Previews are refreshed daily. Preview availability depends on each platform's
 public page; a preview is omitted when metadata is absent, generic, expired, or
 hosted outside the platform's approved image domains.
 
+Listing cards show anonymous invite-open counts for the rolling seven-day
+period, with an option to sort by recent opens. These count clicks that open an
+invite, not confirmed group memberships; only per-listing daily aggregates are
+stored, without visitor IP addresses or raw click records.
+
 ## Run locally
 
 ```bash
@@ -127,7 +132,9 @@ explicit thumbnails or profile images are collected.
 limit. SQLite applies a page cap, the app reserves space for WAL files, and
 submission/report writes fail explicitly near the cap instead of deleting
 listings. Audit records are bounded to 5,000 rows and 30 days; resolved reports
-are also pruned after 30 days. There are no per-click logs or image files.
+are also pruned after 30 days. Invite-open counts are daily aggregates, pruned
+outside the rolling seven-day window; no visitor IPs, raw click logs, or images
+are stored.
 
 The 500 MiB SQLite limit is for the database, not all server storage. Keep
 backups, logs, the virtual environment, and deployment files inside the

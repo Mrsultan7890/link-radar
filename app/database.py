@@ -44,6 +44,15 @@ CREATE INDEX IF NOT EXISTS listings_public_idx
     ON listings(status, is_adult, category, platform, submitted_at DESC);
 CREATE INDEX IF NOT EXISTS listings_pending_idx
     ON listings(status, submitted_at ASC);
+CREATE TABLE IF NOT EXISTS listing_invite_opens (
+    listing_id TEXT NOT NULL,
+    opened_on TEXT NOT NULL,
+    open_count INTEGER NOT NULL DEFAULT 0 CHECK (open_count >= 0),
+    PRIMARY KEY (listing_id, opened_on),
+    FOREIGN KEY(listing_id) REFERENCES listings(id)
+);
+CREATE INDEX IF NOT EXISTS invite_opens_day_idx
+    ON listing_invite_opens(opened_on);
 CREATE TABLE IF NOT EXISTS audit_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     listing_id TEXT NOT NULL,
@@ -266,7 +275,11 @@ class Database:
         order = (
             "is_verified DESC, score DESC, submitted_at DESC"
             if sort == "curated"
-            else "submitted_at DESC"
+            else (
+                "invite_opens_7d DESC, is_verified DESC, score DESC, submitted_at DESC"
+                if sort == "popular"
+                else "submitted_at DESC"
+            )
         )
         async with self.connect() as db:
             total_row = await (await db.execute(
@@ -275,7 +288,14 @@ class Database:
             )).fetchone()
             rows = await (await db.execute(
                 f"""
-                SELECT * FROM listings WHERE {where}
+                SELECT listings.*,
+                    COALESCE((
+                        SELECT SUM(open_count)
+                        FROM listing_invite_opens
+                        WHERE listing_id = listings.id
+                          AND opened_on >= date('now', '-6 days')
+                    ), 0) AS invite_opens_7d
+                FROM listings WHERE {where}
                 ORDER BY {order}
                 LIMIT ? OFFSET ?
                 """,
@@ -286,10 +306,59 @@ class Database:
     async def get_listing(self, listing_id: str) -> dict[str, Any] | None:
         async with self.connect() as db:
             row = await (await db.execute(
-                "SELECT * FROM listings WHERE id = ?",
+                """
+                SELECT listings.*,
+                    COALESCE((
+                        SELECT SUM(open_count)
+                        FROM listing_invite_opens
+                        WHERE listing_id = listings.id
+                          AND opened_on >= date('now', '-6 days')
+                    ), 0) AS invite_opens_7d
+                FROM listings WHERE id = ?
+                """,
                 (listing_id,),
             )).fetchone()
         return self._row_to_dict(row) if row else None
+
+    async def record_invite_open(self, listing_id: str) -> int | None:
+        opened_on = datetime.now(timezone.utc).date().isoformat()
+        async with self._write_lock:
+            async with self.connect() as db:
+                try:
+                    await db.execute("BEGIN IMMEDIATE")
+                    listing = await (await db.execute(
+                        "SELECT id FROM listings WHERE id = ? AND status = 'approved'",
+                        (listing_id,),
+                    )).fetchone()
+                    if listing is None:
+                        await db.rollback()
+                        return None
+                    await db.execute(
+                        "DELETE FROM listing_invite_opens WHERE opened_on < date(?, '-6 days')",
+                        (opened_on,),
+                    )
+                    await db.execute(
+                        """
+                        INSERT INTO listing_invite_opens (listing_id, opened_on, open_count)
+                        VALUES (?, ?, 1)
+                        ON CONFLICT(listing_id, opened_on)
+                        DO UPDATE SET open_count = open_count + 1
+                        """,
+                        (listing_id, opened_on),
+                    )
+                    row = await (await db.execute(
+                        """
+                        SELECT COALESCE(SUM(open_count), 0) AS total
+                        FROM listing_invite_opens
+                        WHERE listing_id = ? AND opened_on >= date(?, '-6 days')
+                        """,
+                        (listing_id, opened_on),
+                    )).fetchone()
+                    await db.commit()
+                    return int(row["total"])
+                except Exception:
+                    await db.rollback()
+                    raise
 
     async def preview_candidates(
         self,

@@ -100,6 +100,94 @@ def test_adult_listings_join_everything_after_cookie_confirmation(tmp_path, monk
         assert response.json()["items"][0]["score"] == 82
 
 
+def test_invite_opens_are_counted_and_can_sort_by_recent_popularity(tmp_path, monkeypatch):
+    database = Database(str(tmp_path / "directory.db"))
+    monkeypatch.setattr(main, "database", database)
+    monkeypatch.setattr(main, "_submission_windows", {})
+    with TestClient(main.app) as client:
+        first = client.post("/api/submissions", json=_submission()).json()
+        second = client.post(
+            "/api/submissions",
+            json=_submission(
+                url="https://t.me/another_community",
+                title="Another community",
+            ),
+        ).json()
+        assert client.post(
+            f"/api/listings/{first['id']}/invite-open"
+        ).status_code == 404
+
+    checks = {key: True for key in DEFAULT_CHECKS}
+    for listing in (first, second):
+        asyncio.run(
+            database.review_listing(
+                listing["id"],
+                action="approve",
+                score=None,
+                score_note="",
+                is_verified=False,
+                checks=checks,
+                adult=False,
+                category="technology",
+            )
+        )
+
+    with TestClient(main.app) as client:
+        assert client.post(
+            f"/api/listings/{first['id']}/invite-open"
+        ).json() == {"invite_opens_7d": 1}
+        assert client.post(
+            f"/api/listings/{first['id']}/invite-open"
+        ).json() == {"invite_opens_7d": 2}
+        assert client.post(
+            f"/api/listings/{second['id']}/invite-open"
+        ).json() == {"invite_opens_7d": 1}
+
+        popular = client.get("/api/listings?sort=popular").json()["items"]
+        assert [item["id"] for item in popular[:2]] == [first["id"], second["id"]]
+        assert [item["invite_opens_7d"] for item in popular[:2]] == [2, 1]
+        assert client.get(f"/api/listings/{first['id']}").json()["invite_opens_7d"] == 2
+
+
+def test_adult_invite_opens_require_adult_confirmation(tmp_path, monkeypatch):
+    database = Database(str(tmp_path / "directory.db"))
+    monkeypatch.setattr(main, "database", database)
+    monkeypatch.setattr(main, "_submission_windows", {})
+    with TestClient(main.app) as client:
+        submitted = client.post(
+            "/api/submissions",
+            json=_submission(
+                category="adult",
+                is_adult=True,
+                url="https://t.me/adult_club",
+            ),
+        ).json()
+
+    checks = {key: True for key in DEFAULT_CHECKS}
+    asyncio.run(
+        database.review_listing(
+            submitted["id"],
+            action="approve",
+            score=None,
+            score_note="",
+            is_verified=False,
+            checks=checks,
+            adult=True,
+            category="adult",
+        )
+    )
+    with TestClient(main.app) as client:
+        response = client.post(f"/api/listings/{submitted['id']}/invite-open")
+        assert response.status_code == 404
+        stored_listing = asyncio.run(database.get_listing(submitted["id"]))
+        assert stored_listing["invite_opens_7d"] == 0
+
+        client.post("/api/adult/confirm", json={"confirmed": True})
+        assert client.post(
+            f"/api/listings/{submitted['id']}/invite-open"
+        ).json() == {"invite_opens_7d": 1}
+
+
 def test_public_listing_includes_only_allowlisted_preview_urls(tmp_path, monkeypatch):
     database = Database(str(tmp_path / "directory.db"))
     monkeypatch.setattr(main, "database", database)
@@ -142,9 +230,22 @@ def test_public_listing_includes_only_allowlisted_preview_urls(tmp_path, monkeyp
         assert listing["preview_image_url"] is None
 
 
-def test_existing_database_migrates_preview_metadata_columns(tmp_path):
+def test_existing_database_migrates_preview_and_invite_open_storage(tmp_path):
     database_path = tmp_path / "directory.db"
     old_schema = SCHEMA.replace(
+        """CREATE TABLE IF NOT EXISTS listing_invite_opens (
+    listing_id TEXT NOT NULL,
+    opened_on TEXT NOT NULL,
+    open_count INTEGER NOT NULL DEFAULT 0 CHECK (open_count >= 0),
+    PRIMARY KEY (listing_id, opened_on),
+    FOREIGN KEY(listing_id) REFERENCES listings(id)
+);
+CREATE INDEX IF NOT EXISTS invite_opens_day_idx
+    ON listing_invite_opens(opened_on);
+""",
+        "",
+    )
+    old_schema = old_schema.replace(
         "    telegram_notified_at TEXT,\n"
         "    preview_image_url TEXT,\n"
         "    preview_checked_at TEXT\n",
@@ -161,7 +262,14 @@ def test_existing_database_migrates_preview_metadata_columns(tmp_path):
             row[1]
             for row in connection.execute("PRAGMA table_info(listings)").fetchall()
         }
+        tables = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
     assert {"preview_image_url", "preview_checked_at"} <= columns
+    assert "listing_invite_opens" in tables
 
 
 def test_reports_are_created_only_for_published_listings(tmp_path, monkeypatch):
