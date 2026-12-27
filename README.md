@@ -51,8 +51,9 @@ Keep `.env` private. The Telegram bot token is a credential; it is used only to
 send review messages and poll authorized review actions. No platform API keys
 are needed to recognize the supported public link formats.
 If group privacy is enabled in BotFather, address commands explicitly, for
-example `/score@YourBotUsername <listing-id> <score>`; the bot does not need
-Telegram administrator privileges.
+example `/score@YourBotUsername <listing-id> <score>` or
+`/submit@YourBotUsername`, and reply to each submission prompt; the bot does
+not need Telegram administrator privileges.
 
 ```bash
 uvicorn app.main:app --host 0.0.0.0 --port 8080 --workers 1
@@ -95,6 +96,11 @@ public URL, and review controls. Authorized admins can:
 - Select a quick score or set any score from 0–100 with
   `/score <listing-id> <score>`. Add a short public note with
   `/note <listing-id> <note>`.
+- Add a listing with `/submit` by replying to each guided prompt. The bot uses
+  the same platform-link and submission validation as the website, skips only
+  the public per-IP rate limit for configured admins, and creates a pending
+  listing that remains private until approved. Use `/cancel` to discard a
+  draft; drafts expire after 15 minutes.
 - Approve or reject a suggestion, mark an approved listing admin-verified
   after all checks are complete, or respond to a public report.
 - Check the local database quota with `/storage`.

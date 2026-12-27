@@ -206,3 +206,150 @@ def test_broken_link_notification_is_sent_only_once(tmp_path, monkeypatch):
         assert "Review this listing before removing it." in requests[0][1]["text"]
 
     asyncio.run(run())
+
+
+def test_telegram_admin_submission_creates_pending_listing(tmp_path, monkeypatch):
+    async def run():
+        database = Database(str(tmp_path / "directory.db"))
+        monkeypatch.setattr(telegram, "database", database)
+        monkeypatch.setattr(telegram, "_admin_submission_drafts", {})
+        monkeypatch.setattr(telegram.settings, "telegram_admin_ids", "123")
+        monkeypatch.setattr(telegram.settings, "telegram_review_chat_id", "-10042")
+        await database.initialize()
+        replies = []
+
+        async def fake_telegram_request(client, method, payload):
+            replies.append(payload["text"])
+            return {"ok": True}
+
+        monkeypatch.setattr(telegram, "_telegram_request", fake_telegram_request)
+
+        answers = [
+            "/submit",
+            "Telegram",
+            "Group",
+            "https://t.me/admin_submitted",
+            "Admin submitted community",
+            "A useful place to discuss technology.",
+            "Technology",
+            "EN",
+            "yes",
+        ]
+        for message_id, text in enumerate(answers, start=1):
+            await telegram._handle_admin_message(
+                None,
+                {
+                    "from": {"id": 123},
+                    "chat": {"id": -10042},
+                    "message_id": message_id,
+                    "text": text,
+                },
+            )
+
+        listings, total = await database.list_listings(
+            status="pending",
+            adult_allowed=True,
+        )
+        assert total == 1
+        assert listings[0]["platform"] == "telegram"
+        assert listings[0]["url"] == "https://t.me/admin_submitted"
+        assert listings[0]["category"] == "adult"
+        assert listings[0]["language"] == "en"
+        assert listings[0]["is_adult"] is True
+        assert await database.pending_listing_notifications()
+        assert "pending review" in replies[-1]
+
+    asyncio.run(run())
+
+
+def test_telegram_admin_submission_rejects_unauthorized_user_and_can_cancel(
+    monkeypatch,
+):
+    monkeypatch.setattr(telegram, "_admin_submission_drafts", {})
+    monkeypatch.setattr(telegram.settings, "telegram_admin_ids", "123")
+    monkeypatch.setattr(telegram.settings, "telegram_review_chat_id", "-10042")
+    replies = []
+
+    async def fake_telegram_request(client, method, payload):
+        replies.append(payload["text"])
+        return {"ok": True}
+
+    monkeypatch.setattr(telegram, "_telegram_request", fake_telegram_request)
+
+    async def send_message(sender_id, chat_id, text):
+        await telegram._handle_admin_message(
+            None,
+            {
+                "from": {"id": sender_id},
+                "chat": {"id": chat_id},
+                "message_id": 8,
+                "text": text,
+            },
+        )
+
+    async def run():
+        await send_message(456, -10042, "/submit")
+        await send_message(123, -10043, "/submit")
+        assert replies == []
+        await send_message(123, -10042, "/submit")
+        await send_message(123, -10042, "/cancel")
+        await send_message(123, -10042, "telegram")
+
+    asyncio.run(run())
+
+    assert replies[-1] == "Submission cancelled."
+    assert len(replies) == 2
+    assert telegram._admin_submission_drafts == {}
+
+
+def test_telegram_admin_submission_retries_invalid_link_and_reports_duplicates(
+    tmp_path,
+    monkeypatch,
+):
+    async def run():
+        database = Database(str(tmp_path / "directory.db"))
+        monkeypatch.setattr(telegram, "database", database)
+        monkeypatch.setattr(telegram, "_admin_submission_drafts", {})
+        monkeypatch.setattr(telegram.settings, "telegram_admin_ids", "123")
+        monkeypatch.setattr(telegram.settings, "telegram_review_chat_id", "-10042")
+        await database.initialize()
+        await database.create_listing(_new_listing())
+        replies = []
+
+        async def fake_telegram_request(client, method, payload):
+            replies.append(payload["text"])
+            return {"ok": True}
+
+        monkeypatch.setattr(telegram, "_telegram_request", fake_telegram_request)
+        answers = [
+            "/submit",
+            "telegram",
+            "group",
+            "https://example.com/not-a-telegram-link",
+            "https://t.me/community_name",
+            "A duplicate community",
+            "A duplicate description.",
+            "technology",
+            "en",
+            "no",
+        ]
+        for message_id, text in enumerate(answers, start=1):
+            await telegram._handle_admin_message(
+                None,
+                {
+                    "from": {"id": 123},
+                    "chat": {"id": -10042},
+                    "message_id": message_id,
+                    "text": text,
+                },
+            )
+
+        listings, total = await database.list_listings(
+            status="pending",
+            adult_allowed=True,
+        )
+        assert total == 1
+        assert "does not match a supported public platform link" in replies[3]
+        assert replies[-1] == "That link has already been submitted."
+
+    asyncio.run(run())

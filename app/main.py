@@ -37,9 +37,9 @@ from app.catalog import (
 )
 from app.config import settings
 from app.database import StorageLimitError, database
-from app.links import LinkValidationError, validate_platform_url
 from app.link_health import link_health_worker
 from app.previews import is_allowed_preview_image_url, preview_worker
+from app.submissions import LANGUAGE_PATTERN, build_listing_submission
 from app.telegram import notification_worker, run_review_bot
 
 logging.basicConfig(level=logging.INFO)
@@ -65,7 +65,6 @@ GUIDE_SLUGS = (
     "find-18-plus-channels-safely",
     "adult-video-links-safety",
 )
-LANGUAGE_PATTERN = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$")
 EMAIL_PATTERN = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,24}$")
 _submission_windows: dict[str, list[float]] = {}
 _rate_lock = asyncio.Lock()
@@ -489,32 +488,10 @@ async def record_invite_open(listing_id: str, request: Request):
 @app.post("/api/submissions", status_code=202)
 async def create_submission(payload: SubmissionPayload, request: Request):
     await _rate_limit_submission(request)
-    if payload.platform not in PLATFORMS:
-        raise HTTPException(status_code=422, detail="Choose a supported platform.")
-    if payload.kind not in KINDS:
-        raise HTTPException(status_code=422, detail="Choose a listing type.")
-    if payload.category not in CATEGORIES:
-        raise HTTPException(status_code=422, detail="Choose a listed category.")
-    if not LANGUAGE_PATTERN.fullmatch(payload.language):
-        raise HTTPException(status_code=422, detail="Enter a language code like en or hi.")
     try:
-        link = validate_platform_url(payload.platform, payload.url)
-    except LinkValidationError as exc:
+        item = build_listing_submission(payload.model_dump())
+    except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    is_adult = payload.is_adult or payload.category == "adult"
-    category = "adult" if is_adult else payload.category
-    item = {
-        "id": str(uuid.uuid4()),
-        "platform": payload.platform,
-        "kind": payload.kind,
-        "category": category,
-        "language": payload.language.lower(),
-        "url": link.url,
-        "host": link.host,
-        "title": payload.title,
-        "description": payload.description,
-        "is_adult": is_adult,
-    }
     try:
         await database.create_listing(item)
     except StorageLimitError as exc:

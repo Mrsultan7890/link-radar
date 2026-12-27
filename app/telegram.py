@@ -1,6 +1,8 @@
 import asyncio
 import logging
 import re
+import sqlite3
+import time
 from typing import Any
 
 import httpx
@@ -10,9 +12,11 @@ from app.config import settings
 from app.database import (
     ListingNotFoundError,
     ReportNotFoundError,
+    StorageLimitError,
     database,
 )
 from app.links import LinkValidationError, check_link_reachability, validate_platform_url
+from app.submissions import LANGUAGE_PATTERN, build_listing_submission
 
 logger = logging.getLogger(__name__)
 TELEGRAM_API = "https://api.telegram.org"
@@ -42,6 +46,18 @@ CHECK_LABELS = {
     "spam_and_scam_review": "No obvious spam or scam",
 }
 SCORE_OPTIONS = (0, 25, 50, 75, 100)
+ADMIN_SUBMISSION_TTL_SECONDS = 15 * 60
+ADMIN_SUBMISSION_FIELDS = (
+    "platform",
+    "kind",
+    "url",
+    "title",
+    "description",
+    "category",
+    "language",
+    "is_adult",
+)
+_admin_submission_drafts: dict[tuple[str, str], dict[str, Any]] = {}
 _notification_lock = asyncio.Lock()
 
 
@@ -618,17 +634,72 @@ async def _handle_admin_message(
     ):
         return
     text = message.get("text")
-    if (
-        not isinstance(text, str)
-        or len(text) > 512
-        or not text.lstrip().startswith("/")
-    ):
+    if not isinstance(text, str):
+        return
+    draft_key = (str(chat["id"]), sender_id)
+    draft = _admin_submission_drafts.get(draft_key)
+    if draft and time.monotonic() - draft["updated_at"] > ADMIN_SUBMISSION_TTL_SECONDS:
+        _admin_submission_drafts.pop(draft_key, None)
+        if not text.strip().startswith("/submit"):
+            await _send_admin_reply(
+                client,
+                message,
+                "That /submit session expired. Start again with /submit.",
+            )
+            return
+    if len(text) > 2_048:
+        if draft_key in _admin_submission_drafts:
+            await _send_admin_reply(
+                client,
+                message,
+                "That reply is too long. Please try a shorter value.",
+            )
         return
     parts = text.strip().split(maxsplit=2)
     command = parts[0].split("@", 1)[0].lower() if parts else ""
+    if command == "/submit":
+        if len(parts) != 1:
+            await _send_admin_reply(
+                client,
+                message,
+                "Use /submit without arguments to start a new listing.",
+            )
+            return
+        _admin_submission_drafts[draft_key] = {
+            "values": {},
+            "step": ADMIN_SUBMISSION_FIELDS[0],
+            "updated_at": time.monotonic(),
+        }
+        await _send_admin_reply(
+            client,
+            message,
+            "Admin submission started. Reply to each prompt; the listing stays "
+            f"pending review.\n\n{_admin_submission_prompt('platform')}",
+        )
+        return
+    if command == "/cancel":
+        if len(parts) != 1:
+            await _send_admin_reply(
+                client,
+                message,
+                "Use /cancel without arguments.",
+            )
+            return
+        was_active = _admin_submission_drafts.pop(draft_key, None) is not None
+        reply = "Submission cancelled." if was_active else "There is no active submission to cancel."
+        await _send_admin_reply(client, message, reply)
+        return
+    if not text.lstrip().startswith("/"):
+        if draft_key in _admin_submission_drafts:
+            reply = await _advance_admin_submission(draft_key, text.strip())
+            await _send_admin_reply(client, message, reply)
+        return
+    if len(text) > 512:
+        await _send_admin_reply(client, message, "Commands must be 512 characters or fewer.")
+        return
     reply = (
         "Use /score <listing-id> <0-100>, /note <listing-id> <short note>, "
-        "or /storage."
+        "/submit, /cancel, or /storage."
     )
     try:
         if command == "/help":
@@ -636,6 +707,7 @@ async def _handle_admin_message(
                 "Review controls are on each suggestion. "
                 "Set an exact score with /score <listing-id> <0-100>. "
                 "Add a short public note with /note <listing-id> <text>. "
+                "Add a pending listing with /submit and cancel a draft with /cancel. "
                 "Check the local database quota with /storage."
             )
         elif command == "/storage" and len(parts) == 1:
@@ -680,13 +752,145 @@ async def _handle_admin_message(
         reply = "That listing could not be found."
     except (ValueError, TypeError):
         reply = "Check the listing ID and score. Scores must be from 0 to 100."
+    await _send_admin_reply(client, message, reply)
+
+
+async def _advance_admin_submission(
+    draft_key: tuple[str, str],
+    answer: str,
+) -> str:
+    draft = _admin_submission_drafts[draft_key]
+    values = draft["values"]
+    field = draft["step"]
+    value = answer.strip()
+    error: str | None = None
+
+    if field == "platform":
+        value = _catalog_choice(value, PLATFORMS)
+        if value is None:
+            error = "Choose Telegram, WhatsApp, Discord, or Signal."
+        else:
+            values[field] = value
+    elif field == "kind":
+        value = _catalog_choice(value, KINDS)
+        if value is None:
+            error = f"Choose a listing type: {', '.join(KINDS.values())}."
+        else:
+            values[field] = value
+    elif field == "url":
+        try:
+            link = validate_platform_url(values["platform"], value)
+            values[field] = link.url
+        except LinkValidationError as exc:
+            error = str(exc)
+    elif field == "title":
+        if not 2 <= len(value) <= 72:
+            error = "The title must be 2–72 characters."
+        else:
+            values[field] = value
+    elif field == "description":
+        if not 8 <= len(value) <= 280:
+            error = "The description must be 8–280 characters."
+        else:
+            values[field] = value
+    elif field == "category":
+        value = _catalog_choice(value, CATEGORIES)
+        if value is None:
+            error = f"Choose a category: {', '.join(CATEGORIES.values())}."
+        else:
+            values[field] = value
+    elif field == "language":
+        if not 2 <= len(value) <= 16 or not LANGUAGE_PATTERN.fullmatch(value):
+            error = "Enter a language code like en or hi."
+        else:
+            values[field] = value.lower()
+    else:
+        answer_lower = value.casefold()
+        if answer_lower in {"yes", "y"}:
+            values["is_adult"] = True
+        elif answer_lower in {"no", "n"} and values.get("category") != "adult":
+            values["is_adult"] = False
+        else:
+            error = "Reply yes or no. Adult-category listings require 18+ confirmation."
+
+    draft["updated_at"] = time.monotonic()
+    if error:
+        return f"{error}\n\n{_admin_submission_prompt(field)}"
+
+    field_index = ADMIN_SUBMISSION_FIELDS.index(field)
+    if field_index + 1 < len(ADMIN_SUBMISSION_FIELDS):
+        next_field = ADMIN_SUBMISSION_FIELDS[field_index + 1]
+        draft["step"] = next_field
+        return _admin_submission_prompt(next_field)
+
+    try:
+        item = build_listing_submission(values)
+        await database.create_listing(item)
+    except ValueError as exc:
+        _admin_submission_drafts.pop(draft_key, None)
+        return f"Could not submit this listing: {exc}"
+    except StorageLimitError:
+        _admin_submission_drafts.pop(draft_key, None)
+        return (
+            "Could not save the listing: the local database is at its "
+            "configured storage limit."
+        )
+    except sqlite3.IntegrityError as exc:
+        _admin_submission_drafts.pop(draft_key, None)
+        if "listings.url" in str(exc):
+            return "That link has already been submitted."
+        logger.error("Telegram admin listing insert failed (%s)", type(exc).__name__)
+        return "Could not save the listing because of a database constraint."
+    except sqlite3.Error as exc:
+        _admin_submission_drafts.pop(draft_key, None)
+        logger.error("Telegram admin listing insert failed (%s)", type(exc).__name__)
+        return "Could not save the listing because of a database error."
+
+    _admin_submission_drafts.pop(draft_key, None)
+    return (
+        f"Saved “{item['title']}” as pending review. "
+        "It stays private until approved."
+    )
+
+
+def _catalog_choice(value: str, catalog: dict[str, str]) -> str | None:
+    normalized = value.casefold()
+    return next(
+        (
+            key
+            for key, label in catalog.items()
+            if normalized in {key.casefold(), label.casefold()}
+        ),
+        None,
+    )
+
+
+def _admin_submission_prompt(field: str) -> str:
+    prompts = {
+        "platform": "Choose a platform: Telegram, WhatsApp, Discord, or Signal.",
+        "kind": f"Choose a listing type: {', '.join(KINDS.values())}.",
+        "url": "Send the public invite or community URL.",
+        "title": "Send a title (2–72 characters).",
+        "description": "Send a short description (8–280 characters).",
+        "category": f"Choose a category: {', '.join(CATEGORIES.values())}.",
+        "language": "Send a language code like en or hi.",
+        "is_adult": "Is this community intended for adults (18+)? Reply yes or no.",
+    }
+    return prompts[field]
+
+
+async def _send_admin_reply(
+    client: httpx.AsyncClient,
+    message: dict[str, Any],
+    text: str,
+) -> None:
     await _telegram_request(
         client,
         "sendMessage",
         {
             "chat_id": settings.telegram_review_chat_id,
             "reply_to_message_id": message.get("message_id"),
-            "text": reply,
+            "text": text,
             "disable_web_page_preview": True,
         },
     )
