@@ -38,6 +38,7 @@ from app.catalog import (
 from app.config import settings
 from app.database import StorageLimitError, database
 from app.links import LinkValidationError, validate_platform_url
+from app.link_health import link_health_worker
 from app.previews import is_allowed_preview_image_url, preview_worker
 from app.telegram import notification_worker, run_review_bot
 
@@ -120,15 +121,20 @@ async def lifespan(app: FastAPI):
         if settings.telegram_review_enabled
         else None
     )
+    link_health_task = (
+        asyncio.create_task(link_health_worker())
+        if settings.telegram_review_enabled
+        else None
+    )
     if not settings.telegram_review_enabled:
         logger.warning("Telegram moderation is not configured; production requires it.")
     try:
         yield
     finally:
-        for task in (bot_task, outbox_task, previews_task):
+        for task in (bot_task, outbox_task, previews_task, link_health_task):
             if task is not None:
                 task.cancel()
-        for task in (bot_task, outbox_task, previews_task):
+        for task in (bot_task, outbox_task, previews_task, link_health_task):
             if task is not None:
                 try:
                     await task
@@ -270,6 +276,8 @@ def _public_listing(item: dict[str, Any]) -> dict[str, Any]:
         "score": item["score"],
         "score_note": item["score_note"],
         "invite_opens_7d": item["invite_opens_7d"],
+        "link_health": item["link_health"],
+        "link_checked_at": item["link_checked_at"],
         "preview_image_url": preview_image_url,
         "verification_steps": [
             VERIFICATION_LABELS[key]
@@ -394,6 +402,15 @@ async def metadata():
     }
 
 
+@app.get("/api/languages")
+async def available_languages(request: Request):
+    return {
+        "languages": await database.list_languages(
+            adult_allowed=has_adult_access(request),
+        )
+    }
+
+
 @app.post("/api/adult/confirm")
 async def confirm_adult(payload: AdultConfirmation, response: Response):
     if not payload.confirmed:
@@ -460,14 +477,10 @@ async def public_listing(listing_id: str, request: Request):
 
 @app.post("/api/listings/{listing_id}/invite-open")
 async def record_invite_open(listing_id: str, request: Request):
-    listing = await database.get_listing(listing_id)
-    if (
-        listing is None
-        or listing["status"] != "approved"
-        or (listing["is_adult"] and not has_adult_access(request))
-    ):
-        raise HTTPException(status_code=404, detail="Listing not found.")
-    invite_opens_7d = await database.record_invite_open(listing_id)
+    invite_opens_7d = await database.record_invite_open(
+        listing_id,
+        adult_allowed=has_adult_access(request),
+    )
     if invite_opens_7d is None:
         raise HTTPException(status_code=404, detail="Listing not found.")
     return {"invite_opens_7d": invite_opens_7d}

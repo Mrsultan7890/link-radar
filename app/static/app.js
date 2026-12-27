@@ -2,6 +2,7 @@ const state = {
   meta: null,
   platform: "",
   category: "",
+  language: "",
   query: "",
   sort: "curated",
   offset: 0,
@@ -54,6 +55,9 @@ function createListingCard(item) {
     ? `<span class="score-note">Checked: ${item.verification_steps.map(escapeHTML).join(" · ")}</span>`
     : "";
   const inviteOpens = Number(item.invite_opens_7d) || 0;
+  const linkHealthWarning = item.link_health === "broken"
+    ? '<p class="link-health-warning">This invite may be unavailable; it is flagged for review.</p>'
+    : "";
   return `
     <article class="listing-card">
       <div class="listing-card-top">
@@ -64,6 +68,7 @@ function createListingCard(item) {
       </div>
       <h3 class="listing-title">${escapeHTML(item.title)}</h3>
       <p class="listing-description">${escapeHTML(item.description)}</p>
+      ${linkHealthWarning}
       <a class="listing-url" href="${escapeHTML(item.url)}" target="_blank" rel="noopener noreferrer nofollow">
         <span class="url-text">${escapeHTML(host)}</span><span class="url-go" aria-hidden="true">↗</span>
       </a>
@@ -153,6 +158,8 @@ grid.addEventListener("click", (event) => {
 
 async function loadListings(append = false) {
   const requestId = ++state.requestId;
+  if (!append) state.offset = 0;
+  loadMore.disabled = true;
   if (!append) grid.innerHTML = '<div class="loading-state">Finding a few good places…</div>';
   const params = new URLSearchParams({
     limit: state.limit,
@@ -162,6 +169,7 @@ async function loadListings(append = false) {
   if (state.platform) params.set("platform", state.platform);
   if (state.category && state.category !== "adult") params.set("category", state.category);
   if (state.category === "adult") params.set("category", "adult");
+  if (state.language) params.set("language", state.language);
   if (state.query) params.set("q", state.query);
   try {
     const response = await fetch(`/api/listings?${params}`, { headers: { Accept: "application/json" } });
@@ -176,11 +184,22 @@ async function loadListings(append = false) {
     emptyState.hidden = data.items.length !== 0 || append;
     loadMore.hidden = state.offset + data.items.length >= state.total;
     if (!state.total) count.textContent = "A little quiet here";
-    $("#active-filters").hidden = !(state.platform || state.category || state.query);
+    const activeFilters = [];
+    if (state.platform) activeFilters.push(state.meta.platforms[state.platform]);
+    if (state.category) activeFilters.push(state.meta.categories[state.category]);
+    if (state.language) activeFilters.push(state.language.toUpperCase());
+    if (state.query) activeFilters.push(`"${state.query}"`);
+    const activeFilterSummary = $("#active-filters");
+    activeFilterSummary.textContent = activeFilters.length
+      ? `Filtered by: ${activeFilters.join(" · ")}`
+      : "";
+    activeFilterSummary.hidden = activeFilters.length === 0;
   } catch (error) {
     if (requestId !== state.requestId) return;
     grid.innerHTML = `<div class="loading-state error-state">${escapeHTML(error.message)}<br><button class="button button-more" id="retry-listings" type="button">Try again</button></div>`;
     $("#retry-listings")?.addEventListener("click", () => loadListings());
+  } finally {
+    if (requestId === state.requestId) loadMore.disabled = false;
   }
 }
 
@@ -209,6 +228,7 @@ async function loadMeta() {
   setOptions(form.elements.platform, state.meta.platforms);
   setOptions(form.elements.kind, state.meta.kinds);
   setOptions(form.elements.category, state.meta.categories);
+  await loadLanguages();
   if (state.meta.contact_email) {
     const contactLink = $("#contact-link");
     contactLink.href = `mailto:${encodeURIComponent(state.meta.contact_email)}`;
@@ -217,6 +237,22 @@ async function loadMeta() {
   configureAds(state.meta.ads);
   await loadListings();
   if (!state.adultAccess) ageDialog.showModal();
+}
+
+async function loadLanguages() {
+  const response = await fetch("/api/languages", {
+    headers: { Accept: "application/json" },
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || "Could not load available languages.");
+  const select = $("#language-select");
+  const selected = state.language;
+  select.replaceChildren(new Option("All languages", ""));
+  for (const language of data.languages) {
+    select.append(new Option(language.toUpperCase(), language));
+  }
+  state.language = data.languages.includes(selected) ? selected : "";
+  select.value = state.language;
 }
 
 function configureAds(ads) {
@@ -262,6 +298,12 @@ $("#search-form").addEventListener("submit", (event) => {
 
 $("#sort-select").addEventListener("change", () => {
   state.sort = $("#sort-select").value;
+  state.offset = 0;
+  loadListings();
+});
+
+$("#language-select").addEventListener("change", () => {
+  state.language = $("#language-select").value;
   state.offset = 0;
   loadListings();
 });
@@ -335,6 +377,9 @@ $("#confirm-age").addEventListener("click", async () => {
     state.adultAccess = true;
     ageDialog.close();
     renderFilters();
+    loadLanguages().catch((error) => {
+      console.error("Could not refresh available languages.", error);
+    });
     loadListings();
   } catch (requestError) {
     error.textContent = requestError.message;

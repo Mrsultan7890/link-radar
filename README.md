@@ -18,6 +18,15 @@ period, with an option to sort by recent opens. These count clicks that open an
 invite, not confirmed group memberships; only per-listing daily aggregates are
 stored, without visitor IP addresses or raw click records.
 
+Visitors can filter approved listings by language. An automated checker
+rechecks approved invite URLs daily using the same pinned-IP, no-redirect
+platform checks used by moderators. A listing is flagged for review only after
+two consecutive HTTP 404/410 responses; redirects, server errors, and network
+failures do not count as proof that an invite is broken. Flagged listings stay
+published until a moderator reviews them.
+When Telegram moderation is configured, confirmed failures are sent to the
+moderation chat for human review; the checker never removes a listing.
+
 ## Run locally
 
 ```bash

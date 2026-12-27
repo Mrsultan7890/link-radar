@@ -38,7 +38,12 @@ CREATE TABLE IF NOT EXISTS listings (
     reviewed_at TEXT,
     telegram_notified_at TEXT,
     preview_image_url TEXT,
-    preview_checked_at TEXT
+    preview_checked_at TEXT,
+    link_checked_at TEXT,
+    link_health TEXT NOT NULL DEFAULT 'unknown'
+        CHECK (link_health IN ('unknown', 'healthy', 'broken')),
+    link_failure_count INTEGER NOT NULL DEFAULT 0 CHECK (link_failure_count >= 0),
+    link_health_notified_at TEXT
 );
 CREATE INDEX IF NOT EXISTS listings_public_idx
     ON listings(status, is_adult, category, platform, submitted_at DESC);
@@ -150,6 +155,20 @@ class Database:
                 await db.execute("ALTER TABLE listings ADD COLUMN preview_image_url TEXT")
             if "preview_checked_at" not in listing_columns:
                 await db.execute("ALTER TABLE listings ADD COLUMN preview_checked_at TEXT")
+            if "link_checked_at" not in listing_columns:
+                await db.execute("ALTER TABLE listings ADD COLUMN link_checked_at TEXT")
+            if "link_health" not in listing_columns:
+                await db.execute(
+                    "ALTER TABLE listings ADD COLUMN link_health TEXT NOT NULL DEFAULT 'unknown'"
+                )
+            if "link_failure_count" not in listing_columns:
+                await db.execute(
+                    "ALTER TABLE listings ADD COLUMN link_failure_count INTEGER NOT NULL DEFAULT 0"
+                )
+            if "link_health_notified_at" not in listing_columns:
+                await db.execute(
+                    "ALTER TABLE listings ADD COLUMN link_health_notified_at TEXT"
+                )
             report_columns = {
                 row["name"]
                 for row in await (await db.execute("PRAGMA table_info(listing_reports)")).fetchall()
@@ -303,6 +322,18 @@ class Database:
             )).fetchall()
         return [self._row_to_dict(row) for row in rows], int(total_row["total"])
 
+    async def list_languages(self, *, adult_allowed: bool) -> list[str]:
+        async with self.connect() as db:
+            rows = await (await db.execute(
+                """
+                SELECT DISTINCT language FROM listings
+                WHERE status = 'approved' AND (? OR is_adult = 0)
+                ORDER BY language
+                """,
+                (int(adult_allowed),),
+            )).fetchall()
+        return [row["language"] for row in rows]
+
     async def get_listing(self, listing_id: str) -> dict[str, Any] | None:
         async with self.connect() as db:
             row = await (await db.execute(
@@ -320,15 +351,24 @@ class Database:
             )).fetchone()
         return self._row_to_dict(row) if row else None
 
-    async def record_invite_open(self, listing_id: str) -> int | None:
+    async def record_invite_open(
+        self,
+        listing_id: str,
+        *,
+        adult_allowed: bool,
+    ) -> int | None:
         opened_on = datetime.now(timezone.utc).date().isoformat()
         async with self._write_lock:
             async with self.connect() as db:
                 try:
                     await db.execute("BEGIN IMMEDIATE")
                     listing = await (await db.execute(
-                        "SELECT id FROM listings WHERE id = ? AND status = 'approved'",
-                        (listing_id,),
+                        """
+                        SELECT id FROM listings
+                        WHERE id = ? AND status = 'approved'
+                          AND (? OR is_adult = 0)
+                        """,
+                        (listing_id, int(adult_allowed)),
                     )).fetchone()
                     if listing is None:
                         await db.rollback()
@@ -359,6 +399,111 @@ class Database:
                 except Exception:
                     await db.rollback()
                     raise
+
+    async def link_check_candidates(
+        self,
+        *,
+        checked_before: str,
+        limit: int = 5,
+    ) -> list[dict[str, Any]]:
+        async with self.connect() as db:
+            rows = await (await db.execute(
+                """
+                SELECT * FROM listings
+                WHERE status = 'approved'
+                  AND (link_checked_at IS NULL OR link_checked_at < ?)
+                ORDER BY COALESCE(link_checked_at, reviewed_at, submitted_at) ASC
+                LIMIT ?
+                """,
+                (checked_before, limit),
+            )).fetchall()
+        return [self._row_to_dict(row) for row in rows]
+
+    async def record_link_health_check(
+        self,
+        listing_id: str,
+        result: dict[str, Any],
+        *,
+        checked_at: str,
+    ) -> dict[str, Any] | None:
+        confirmed_dead = (
+            result.get("result") == "http_error"
+            and result.get("status_code") in {404, 410}
+        )
+        reachable = result.get("reachable") is True
+        async with self._write_lock:
+            async with self.connect() as db:
+                try:
+                    await db.execute("BEGIN IMMEDIATE")
+                    row = await (await db.execute(
+                        """
+                        SELECT link_health, link_failure_count,
+                            link_health_notified_at
+                        FROM listings WHERE id = ? AND status = 'approved'
+                        """,
+                        (listing_id,),
+                    )).fetchone()
+                    if row is None:
+                        await db.rollback()
+                        return None
+
+                    old_health = row["link_health"]
+                    failures = int(row["link_failure_count"])
+                    if reachable:
+                        health = "healthy"
+                        failures = 0
+                    elif confirmed_dead:
+                        failures += 1
+                        health = "broken" if failures >= 2 else old_health
+                    else:
+                        failures = 0
+                        health = old_health
+
+                    notified_at = row["link_health_notified_at"]
+                    if health != "broken" or old_health != "broken":
+                        notified_at = None
+                    await db.execute(
+                        """
+                        UPDATE listings
+                        SET link_checked_at = ?, link_health = ?,
+                            link_failure_count = ?, link_health_notified_at = ?
+                        WHERE id = ?
+                        """,
+                        (checked_at, health, failures, notified_at, listing_id),
+                    )
+                    await db.commit()
+                except Exception:
+                    await db.rollback()
+                    raise
+        return await self.get_listing(listing_id)
+
+    async def pending_link_health_notifications(
+        self,
+        limit: int = 20,
+    ) -> list[dict[str, Any]]:
+        async with self.connect() as db:
+            rows = await (await db.execute(
+                """
+                SELECT * FROM listings
+                WHERE status = 'approved' AND link_health = 'broken'
+                  AND link_health_notified_at IS NULL
+                ORDER BY link_checked_at ASC
+                LIMIT ?
+                """,
+                (limit,),
+            )).fetchall()
+        return [self._row_to_dict(row) for row in rows]
+
+    async def mark_link_health_notified(self, listing_id: str) -> None:
+        async with self.connect() as db:
+            await db.execute(
+                """
+                UPDATE listings SET link_health_notified_at = ?
+                WHERE id = ? AND link_health = 'broken'
+                """,
+                (now_iso(), listing_id),
+            )
+            await db.commit()
 
     async def preview_candidates(
         self,

@@ -143,6 +143,11 @@ def _listing_message(item: dict[str, Any]) -> str:
         else "not checked"
     )
     score_text = "not set" if item["score"] is None else f"{item['score']}/100"
+    link_health_text = {
+        "unknown": "not checked yet",
+        "healthy": "responded to the latest automated check",
+        "broken": "flagged unavailable after repeated checks",
+    }.get(item.get("link_health", "unknown"), "not checked yet")
     status = {
         "pending": "Waiting for review",
         "approved": "Published",
@@ -157,6 +162,7 @@ def _listing_message(item: dict[str, Any]) -> str:
         f"{CATEGORIES[item['category']]} · {item['language'].upper()}\n\n"
         f"{item['description']}\n\n"
         f"Link: {item['url']}\n"
+        f"Automated link status: {link_health_text}\n"
         f"Review steps: {completed}/{len(DEFAULT_CHECKS)} · "
         f"Safe check: {reachability_text}\n"
         f"Admin score: {score_text} · {verified}\n\n"
@@ -253,6 +259,46 @@ async def notify_report(report: dict[str, Any], listing: dict[str, Any]) -> bool
         return False
 
 
+async def notify_link_health(listing: dict[str, Any]) -> bool:
+    if not settings.telegram_review_enabled:
+        return False
+    timeout = httpx.Timeout(8.0, connect=4.0)
+    async with _notification_lock:
+        try:
+            latest = await database.get_listing(listing["id"])
+            if (
+                latest is None
+                or latest["status"] != "approved"
+                or latest["link_health"] != "broken"
+                or latest["link_health_notified_at"] is not None
+            ):
+                return True
+            text = (
+                "⚠️ Automated checks received HTTP 404/410 twice in a row. "
+                "Review this listing before removing it.\n\n"
+                f"{_listing_message(latest)}"
+            )
+            async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
+                await _telegram_request(
+                    client,
+                    "sendMessage",
+                    {
+                        "chat_id": settings.telegram_review_chat_id,
+                        "text": text,
+                        "disable_web_page_preview": True,
+                        "reply_markup": _listing_keyboard(latest),
+                    },
+                )
+            await database.mark_link_health_notified(latest["id"])
+            return True
+        except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+            logger.error(
+                "Unable to send Telegram link-health notification (%s)",
+                type(exc).__name__,
+            )
+            return False
+
+
 async def dispatch_pending_notifications() -> None:
     if not settings.telegram_review_enabled:
         return
@@ -264,6 +310,9 @@ async def dispatch_pending_notifications() -> None:
         listing = await database.get_listing(report["listing_id"])
         if listing is not None:
             await notify_report(report, listing)
+    link_health_alerts = await database.pending_link_health_notifications()
+    for listing in link_health_alerts:
+        await notify_link_health(listing)
 
 
 async def notification_worker() -> None:
@@ -667,9 +716,9 @@ async def run_review_bot() -> None:
                     if not isinstance(update, dict):
                         continue
                     update_id = update.get("update_id")
+                    await _handle_update(client, update)
                     if isinstance(update_id, int):
                         offset = update_id + 1
-                    await _handle_update(client, update)
             except asyncio.CancelledError:
                 raise
             except (httpx.HTTPError, ValueError, RuntimeError) as exc:

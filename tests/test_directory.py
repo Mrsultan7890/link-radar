@@ -100,6 +100,49 @@ def test_adult_listings_join_everything_after_cookie_confirmation(tmp_path, monk
         assert response.json()["items"][0]["score"] == 82
 
 
+def test_language_filter_hides_adult_only_languages_until_confirmation(tmp_path, monkeypatch):
+    database = Database(str(tmp_path / "directory.db"))
+    monkeypatch.setattr(main, "database", database)
+    monkeypatch.setattr(main, "_submission_windows", {})
+    with TestClient(main.app) as client:
+        public = client.post("/api/submissions", json=_submission()).json()
+        adult = client.post(
+            "/api/submissions",
+            json=_submission(
+                category="adult",
+                is_adult=True,
+                language="hi",
+                url="https://t.me/adult_club",
+            ),
+        ).json()
+
+    checks = {key: True for key in DEFAULT_CHECKS}
+    for listing, is_adult, category in (
+        (public, False, "technology"),
+        (adult, True, "adult"),
+    ):
+        asyncio.run(
+            database.review_listing(
+                listing["id"],
+                action="approve",
+                score=None,
+                score_note="",
+                is_verified=False,
+                checks=checks,
+                adult=is_adult,
+                category=category,
+            )
+        )
+
+    with TestClient(main.app) as client:
+        assert client.get("/api/languages").json() == {"languages": ["en"]}
+        assert client.get("/api/listings?language=hi").json()["items"] == []
+        client.post("/api/adult/confirm", json={"confirmed": True})
+        assert client.get("/api/languages").json() == {"languages": ["en", "hi"]}
+        adult_results = client.get("/api/listings?language=hi").json()["items"]
+        assert [item["id"] for item in adult_results] == [adult["id"]]
+
+
 def test_invite_opens_are_counted_and_can_sort_by_recent_popularity(tmp_path, monkeypatch):
     database = Database(str(tmp_path / "directory.db"))
     monkeypatch.setattr(main, "database", database)
@@ -248,7 +291,12 @@ CREATE INDEX IF NOT EXISTS invite_opens_day_idx
     old_schema = old_schema.replace(
         "    telegram_notified_at TEXT,\n"
         "    preview_image_url TEXT,\n"
-        "    preview_checked_at TEXT\n",
+        "    preview_checked_at TEXT,\n"
+        "    link_checked_at TEXT,\n"
+        "    link_health TEXT NOT NULL DEFAULT 'unknown'\n"
+        "        CHECK (link_health IN ('unknown', 'healthy', 'broken')),\n"
+        "    link_failure_count INTEGER NOT NULL DEFAULT 0 CHECK (link_failure_count >= 0),\n"
+        "    link_health_notified_at TEXT\n",
         "    telegram_notified_at TEXT\n",
     )
     with sqlite3.connect(database_path) as connection:
@@ -268,7 +316,14 @@ CREATE INDEX IF NOT EXISTS invite_opens_day_idx
                 "SELECT name FROM sqlite_master WHERE type='table'"
             ).fetchall()
         }
-    assert {"preview_image_url", "preview_checked_at"} <= columns
+    assert {
+        "preview_image_url",
+        "preview_checked_at",
+        "link_checked_at",
+        "link_health",
+        "link_failure_count",
+        "link_health_notified_at",
+    } <= columns
     assert "listing_invite_opens" in tables
 
 
