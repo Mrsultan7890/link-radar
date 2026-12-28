@@ -296,6 +296,16 @@ async def home():
     return _html_page(STATIC_DIR / "index.html", "/")
 
 
+@app.get("/listing/{listing_id}")
+async def listing_detail_page(listing_id: str):
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", listing_id):
+        raise HTTPException(status_code=404, detail="Listing not found.")
+    return _html_page(
+        STATIC_DIR / "listing.html",
+        f"/listing/{listing_id.lower()}",
+    )
+
+
 @app.get("/googlec2c76dcefaf4640e.html", include_in_schema=False)
 async def google_site_verification():
     return FileResponse(GOOGLE_VERIFICATION_FILE, media_type="text/html")

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f7f4">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <meta name="description" content="View community details and join on its platform.">
+  <link rel="canonical" href="{{CANONICAL_URL}}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Community details | Gather">
+  <meta property="og:description" content="Explore a human-reviewed public community on Gather.">
+  <meta property="og:url" content="{{CANONICAL_URL}}">
+  <title>Community details | Gather</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Gather home">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>gather<span class="brand-period">.</span></span>
+    </a>
+    <nav class="header-nav" aria-label="Main navigation">
+      <a href="/#discover">Discover</a>
+      <a href="/#how-it-works">How it works</a>
+      <a class="button button-small button-outline" href="/#discover">Find another community <span aria-hidden="true">↗</span></a>
+    </nav>
+    <button class="icon-button menu-toggle" id="menu-toggle" aria-label="Open navigation" aria-expanded="false" type="button">☰</button>
+  </header>
+
+  <main class="listing-detail-main">
+    <a class="detail-back" href="/#discover"><span aria-hidden="true">←</span> Back to communities</a>
+    <div id="listing-detail" class="listing-detail" aria-live="polite">
+      <div class="loading-state">Loading community details…</div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand footer-brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>gather<span class="brand-period">.</span></span></a>
+    <p>An independent directory. Community links lead to third-party platforms.</p>
+    <div class="footer-links"><a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/guidelines">Guidelines</a></div>
+  </footer>
+  <script src="/static/listing.js" defer></script>
+</body>
+</html>

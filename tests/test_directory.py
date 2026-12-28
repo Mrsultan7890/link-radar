@@ -63,6 +63,18 @@ def test_submissions_remain_private_until_approved(tmp_path, monkeypatch):
     assert asyncio.run(database.get_listing(listing_id))["status"] == "pending"
 
 
+def test_listing_detail_page_uses_detail_template_and_rejects_invalid_ids():
+    listing_id = "12345678-1234-1234-1234-123456789abc"
+    with TestClient(main.app) as client:
+        page = client.get(f"/listing/{listing_id}")
+        invalid = client.get("/listing/not-a-listing-id")
+
+    assert page.status_code == 200
+    assert f'href="{main._canonical_url(f"/listing/{listing_id}")}"' in page.text
+    assert "/static/listing.js" in page.text
+    assert invalid.status_code == 404
+
+
 def test_adult_listings_join_everything_after_cookie_confirmation(tmp_path, monkeypatch):
     database = Database(str(tmp_path / "directory.db"))
     monkeypatch.setattr(main, "database", database)

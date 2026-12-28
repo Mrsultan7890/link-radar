@@ -9,14 +9,17 @@ For approved listings, a bounded preview worker reads public metadata from
 supported platform pages and stores only a validated remote image URL. The
 visitor's browser loads that image directly from the platform's CDN; if a
 platform does not expose a valid preview image, the card uses its platform icon.
-Previews are refreshed daily. Preview availability depends on each platform's
-public page; a preview is omitted when metadata is absent, generic, expired, or
-hosted outside the platform's approved image domains.
+Selecting a listing opens a detail page with a larger community image or
+platform icon and a separate join button. Previews are refreshed daily.
+Preview availability depends on each platform's public page; a preview is
+omitted when metadata is absent, generic, expired, or hosted outside the
+platform's approved image domains.
 
 Listing cards show anonymous invite-open counts for the rolling seven-day
-period, with an option to sort by recent opens. These count clicks that open an
-invite, not confirmed group memberships; only per-listing daily aggregates are
-stored, without visitor IP addresses or raw click records.
+period, with an option to sort by recent opens. Counts increment when a visitor
+clicks Join on a listing detail page; they do not represent confirmed group
+memberships. Only per-listing daily aggregates are stored, without visitor IP
+addresses or raw click records.
 
 Visitors can filter approved listings by language. An automated checker
 rechecks approved invite URLs daily using the same pinned-IP, no-redirect
