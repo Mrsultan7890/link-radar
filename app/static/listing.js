@@ -1,5 +1,8 @@
 const container = document.querySelector("#listing-detail");
 const listingId = window.location.pathname.split("/").filter(Boolean).at(-1);
+const ADSTERRA_POPUNDER_URL = "https://ahuramazda.org/1/d9d1299517f0b4640539b527d8345a0d";
+const ADSTERRA_POPUNDER_STORAGE_KEY = "gather_adsterra_popunder_last_loaded";
+const ADSTERRA_POPUNDER_COOLDOWN_MS = 12 * 60 * 60 * 1_000;
 
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({
@@ -9,6 +12,32 @@ function escapeHTML(value) {
 
 function platformLetter(platform) {
   return ({ telegram: "t", whatsapp: "w", discord: "d", signal: "s" })[platform] || "?";
+}
+
+function loadPopunderAfterJoinClick() {
+  if (document.querySelector("script[data-gather-adsterra-popunder]")) return;
+
+  const now = Date.now();
+  try {
+    const storedValue = localStorage.getItem(ADSTERRA_POPUNDER_STORAGE_KEY);
+    const lastLoaded = storedValue ? Number(storedValue) : Number.NaN;
+    if (Number.isFinite(lastLoaded) && now - lastLoaded < ADSTERRA_POPUNDER_COOLDOWN_MS) {
+      return;
+    }
+    localStorage.setItem(ADSTERRA_POPUNDER_STORAGE_KEY, String(now));
+  } catch (error) {
+    console.warn("Adsterra Popunder skipped because local storage is unavailable.", error);
+    return;
+  }
+
+  const script = document.createElement("script");
+  script.dataset.gatherAdsterraPopunder = "true";
+  script.dataset.cfasync = "false";
+  script.src = ADSTERRA_POPUNDER_URL;
+  script.addEventListener("error", () => {
+    console.error("Could not load the Adsterra Popunder script.");
+  }, { once: true });
+  document.head.append(script);
 }
 
 async function loadListing() {
@@ -108,6 +137,7 @@ function renderListing(item, meta) {
 
   container.querySelector(".detail-join").addEventListener("click", (event) => {
     const link = event.currentTarget;
+    loadPopunderAfterJoinClick();
     fetch(`/api/listings/${encodeURIComponent(link.dataset.listingId)}/invite-open`, {
       method: "POST",
       headers: { Accept: "application/json" },

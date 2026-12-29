@@ -168,6 +168,12 @@ the site after ad-network approval. When configured, the directory shows a
 clearly labeled sponsored placement. Ads are optional and do not guarantee
 revenue; the provider may use its own cookies and privacy policy.
 
+The Adsterra Popunder is separate from AdSense. Its script is not
+loaded on page load; it is injected only after a visitor clicks Join on a
+listing detail page, and no more than once per 12 hours per browser using
+`localStorage`. Adult listings remain behind the existing age confirmation;
+the Popunder is not separately targeted by listing category.
+
 ## Tests
 
 ```bash
