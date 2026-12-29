@@ -386,6 +386,11 @@ def _html_page(path: Path, canonical_path: str) -> Response:
         "{{CANONICAL_URL}}",
         html.escape(_canonical_url(canonical_path), quote=True),
     )
+    content = content.replace(
+        "</head>",
+        '  <script src="/static/i18n.js" defer></script>\n</head>',
+        1,
+    )
     return Response(content, media_type="text/html; charset=utf-8")
 
 
@@ -405,8 +410,8 @@ def _platform_listing_card(item: dict[str, Any], platform: str) -> str:
         f'<span class="listing-platform">{platform_name}</span>'
         f'<span class="listing-type">{kind}</span>'
         "</div>"
-        f'<h3 class="listing-title"><a class="listing-title-link" href="/listing/{listing_id}">{title}</a></h3>'
-        f'<p class="listing-description">{description}</p>'
+        f'<h3 class="listing-title"><a class="listing-title-link" data-i18n-preserve href="/listing/{listing_id}">{title}</a></h3>'
+        f'<p class="listing-description" data-i18n-preserve>{description}</p>'
         '<div class="listing-tags">'
         f'<span class="listing-tag">{category}</span>'
         f'<span class="listing-tag">{language}</span>'
@@ -490,6 +495,11 @@ async def _platform_directory_page(platform: str, request: Request) -> Response:
         r"\{\{[A-Z_]+\}\}",
         lambda match: replacements[match.group(0)],
         template,
+    )
+    template = template.replace(
+        "</head>",
+        '  <script src="/static/i18n.js" defer></script>\n</head>',
+        1,
     )
     return Response(template, media_type="text/html; charset=utf-8")
 

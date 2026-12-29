@@ -23,7 +23,7 @@ def _submission(**overrides):
     return payload
 
 
-def test_favicon_is_linked_on_every_html_page():
+def test_favicon_and_localization_are_available_on_every_html_page():
     paths = [
         "/",
         "/about",
@@ -41,11 +41,15 @@ def test_favicon_is_linked_on_every_html_page():
                 '<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">'
                 in response.text
             )
+            assert '<script src="/static/i18n.js" defer></script>' in response.text
 
         icon = client.get("/static/favicon.svg")
         assert icon.status_code == 200
         assert icon.headers["content-type"].startswith("image/svg+xml")
         assert b"<svg" in icon.content
+        localization = client.get("/static/i18n.js")
+        assert localization.status_code == 200
+        assert b"gather_ui_language" in localization.content
 
 
 def test_submissions_remain_private_until_approved(tmp_path, monkeypatch):

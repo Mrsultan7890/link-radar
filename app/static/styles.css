@@ -36,6 +36,8 @@ button { cursor: pointer; }
 .brand-mark i:nth-child(2) { height: 23px; background: var(--coral); }
 .brand-mark i:nth-child(3) { height: 11px; background: var(--yellow); }
 .header-nav { display: flex; align-items: center; gap: 36px; font-size: 13px; font-weight: 600; color: #54615a; }
+.site-language-control { display: inline-flex; align-items: center; gap: 6px; color: #54615a; font-size: 11px; }
+.site-language-control select { max-width: 116px; border: 1px solid #d9ded8; border-radius: 8px; background: #fff; padding: 8px 25px 8px 9px; color: var(--ink); font: inherit; }
 .header-nav > a:hover, .footer-links a:hover { color: var(--green); }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 12px; border: 0; border-radius: 9px; padding: 13px 18px; min-height: 46px; font-weight: 700; font-size: 13px; transition: transform .18s, background .18s, box-shadow .18s; }
 .button:hover { transform: translateY(-1px); }

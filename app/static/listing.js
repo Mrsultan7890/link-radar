@@ -3,6 +3,8 @@ const listingId = window.location.pathname.split("/").filter(Boolean).at(-1);
 const ADSTERRA_POPUNDER_URL = "https://ahuramazda.org/1/d9d1299517f0b4640539b527d8345a0d";
 const ADSTERRA_POPUNDER_STORAGE_KEY = "gather_adsterra_popunder_last_loaded";
 const ADSTERRA_POPUNDER_COOLDOWN_MS = 12 * 60 * 60 * 1_000;
+const t = (value) => window.gatherI18n?.t(value) ?? value;
+const numberLocale = () => window.gatherI18n?.locale === "hi" ? "hi-IN" : undefined;
 
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({
@@ -47,38 +49,38 @@ async function loadListing() {
     const listing = await listingResponse.json();
     const meta = await metaResponse.json();
     if (!listingResponse.ok) {
-      throw new Error(listing.detail || "This community could not be found.");
+      throw new Error(t(listing.detail || "This community could not be found."));
     }
-    if (!metaResponse.ok) throw new Error("Could not load community details.");
+    if (!metaResponse.ok) throw new Error(t("Could not load community details."));
 
     renderListing(listing, meta);
   } catch (error) {
     container.innerHTML = `
       <section class="detail-error">
         <span class="detail-error-mark" aria-hidden="true">⌕</span>
-        <h1>We couldn’t find that community.</h1>
+        <h1>${escapeHTML(t("We couldn’t find that community."))}</h1>
         <p>${escapeHTML(error.message)}</p>
-        <a class="button button-primary" href="/#discover">Back to communities</a>
+        <a class="button button-primary" href="/#discover">${escapeHTML(t("Back to communities"))}</a>
       </section>`;
   }
 }
 
 function renderListing(item, meta) {
-  const platform = meta.platforms[item.platform] || item.platform;
-  const category = meta.categories[item.category] || item.category;
-  const kind = meta.kinds[item.kind] || item.kind;
+  const platform = t(meta.platforms[item.platform] || item.platform);
+  const category = t(meta.categories[item.category] || item.category);
+  const kind = t(meta.kinds[item.kind] || item.kind);
   const inviteOpens = Number(item.invite_opens_7d) || 0;
   const score = item.score === null
     ? ""
-    : `<p class="detail-score"><span aria-hidden="true">✳</span> ${Number(item.score)}/100 reviewer score</p>`;
+    : `<p class="detail-score"><span aria-hidden="true">✳</span> ${Number(item.score)}/100 ${escapeHTML(t("reviewer score"))}</p>`;
   const scoreNote = item.score_note
-    ? `<p class="detail-score-note">${escapeHTML(item.score_note)}</p>`
+    ? `<p class="detail-score-note" data-i18n-preserve>${escapeHTML(item.score_note)}</p>`
     : "";
   const checks = item.verification_steps?.length
-    ? `<section class="detail-review"><h2>What reviewers checked</h2><ul>${item.verification_steps.map((step) => `<li>${escapeHTML(step)}</li>`).join("")}</ul></section>`
+    ? `<section class="detail-review"><h2>${escapeHTML(t("What reviewers checked"))}</h2><ul>${item.verification_steps.map((step) => `<li data-i18n-preserve>${escapeHTML(step)}</li>`).join("")}</ul></section>`
     : "";
   const linkWarning = item.link_health === "broken"
-    ? '<p class="link-health-warning detail-link-warning">This invite may be unavailable; it is flagged for review.</p>'
+    ? `<p class="link-health-warning detail-link-warning">${escapeHTML(t("This invite may be unavailable; it is flagged for review."))}</p>`
     : "";
 
   document.title = `${item.title} | Gather`;
@@ -96,28 +98,28 @@ function renderListing(item, meta) {
             <span class="detail-platform">${escapeHTML(platform)}</span>
             ${item.is_adult ? '<span class="listing-tag adult">18+</span>' : ""}
           </div>
-          <h1>${escapeHTML(item.title)}</h1>
+          <h1 data-i18n-preserve>${escapeHTML(item.title)}</h1>
           <p class="detail-kind">${escapeHTML(kind)} · ${escapeHTML(category)} · ${escapeHTML(item.language.toUpperCase())}</p>
         </div>
       </header>
       <div class="detail-content">
         ${linkWarning}
         <section class="detail-description">
-          <h2>About this community</h2>
-          <p>${escapeHTML(item.description)}</p>
+          <h2>${escapeHTML(t("About this community"))}</h2>
+          <p data-i18n-preserve>${escapeHTML(item.description)}</p>
         </section>
         <div class="detail-tags">
           <span class="listing-tag">${escapeHTML(category)}</span>
           <span class="listing-tag">${escapeHTML(item.language.toUpperCase())}</span>
           ${item.is_adult ? '<span class="listing-tag adult">18+</span>' : ""}
         </div>
-        <p class="detail-popularity"><strong>${new Intl.NumberFormat().format(inviteOpens)}</strong> invite opens in the last 7 days</p>
+        <p class="detail-popularity"><strong>${new Intl.NumberFormat(numberLocale()).format(inviteOpens)}</strong> ${escapeHTML(t("invite opens in the last 7 days"))}</p>
         ${score}${scoreNote}${checks}
         <div class="detail-actions">
           <a class="button button-primary detail-join" href="${escapeHTML(item.url)}" data-listing-id="${escapeHTML(item.id)}" target="_blank" rel="noopener noreferrer nofollow">
-            Join on ${escapeHTML(platform)} <span aria-hidden="true">↗</span>
+            ${escapeHTML(t("Join on {platform}").replace("{platform}", platform))} <span aria-hidden="true">↗</span>
           </a>
-          <p>Gather will open the community on ${escapeHTML(platform)}. Its owners set the rules and membership.</p>
+          <p>${escapeHTML(t("Gather will open the community on {platform}. Its owners set the rules and membership.").replace("{platform}", platform))}</p>
         </div>
       </div>
     </article>`;

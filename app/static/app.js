@@ -29,6 +29,8 @@ const formError = $("#form-error");
 const formSuccess = $("#form-success");
 const reportDialog = $("#report-dialog");
 const reportForm = $("#report-form");
+const t = (value) => window.gatherI18n?.t(value) ?? value;
+const numberLocale = () => window.gatherI18n?.locale === "hi" ? "hi-IN" : undefined;
 
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({
@@ -41,19 +43,19 @@ function platformBadge(platform) {
 }
 
 function createListingCard(item) {
-  const platform = state.meta.platforms[item.platform] || item.platform;
-  const category = state.meta.categories[item.category] || item.category;
-  const kind = state.meta.kinds[item.kind] || item.kind;
+  const platform = t(state.meta.platforms[item.platform] || item.platform);
+  const category = t(state.meta.categories[item.category] || item.category);
+  const kind = t(state.meta.kinds[item.kind] || item.kind);
   const previewImage = item.preview_image_url
     ? `<img class="listing-avatar" src="${escapeHTML(item.preview_image_url)}" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
     : "";
   let host = "";
-  try { host = new URL(item.url).host; } catch { host = "Community link"; }
+  try { host = new URL(item.url).host; } catch { host = t("Community link"); }
   const steps = item.verification_steps?.length || 0;
-  const score = item.score === null ? "" : `<span class="review-score" title="An editorial score set by a Gather reviewer; not a safety guarantee."><span class="score-dot">✳</span> ${Number(item.score)}/100 review</span>`;
-  const scoreNote = item.score_note ? `<span class="score-note">${escapeHTML(item.score_note)}</span>` : "";
+  const score = item.score === null ? "" : `<span class="review-score" title="${escapeHTML(t("An editorial score set by a Gather reviewer; not a safety guarantee."))}"><span class="score-dot">✳</span> ${Number(item.score)}/100 ${escapeHTML(t("reviewer score"))}</span>`;
+  const scoreNote = item.score_note ? `<span class="score-note" data-i18n-preserve>${escapeHTML(item.score_note)}</span>` : "";
   const verificationDetails = item.verification_steps?.length
-    ? `<span class="score-note">Checked: ${item.verification_steps.map(escapeHTML).join(" · ")}</span>`
+    ? `<span class="score-note">${escapeHTML(t("Checked:"))} <span data-i18n-preserve>${item.verification_steps.map(escapeHTML).join(" · ")}</span></span>`
     : "";
   const inviteOpens = Number(item.invite_opens_7d) || 0;
   const linkHealthWarning = item.link_health === "broken"
@@ -68,16 +70,16 @@ function createListingCard(item) {
         <span class="listing-platform">${escapeHTML(platform)}</span>
         <span class="listing-type">${escapeHTML(kind)}</span>
       </div>
-      <h3 class="listing-title"><a class="listing-title-link" href="${detailUrl}">${escapeHTML(item.title)}</a></h3>
-      <p class="listing-description">${escapeHTML(item.description)}</p>
+      <h3 class="listing-title"><a class="listing-title-link" data-i18n-preserve href="${detailUrl}">${escapeHTML(item.title)}</a></h3>
+      <p class="listing-description" data-i18n-preserve>${escapeHTML(item.description)}</p>
       ${linkHealthWarning}
-      <div class="listing-url" aria-label="Community link on ${escapeHTML(host)}">
+      <div class="listing-url" aria-label="${escapeHTML(t("Community link on {host}").replace("{host}", host))}">
         <span class="url-text">${escapeHTML(host)}</span><span class="url-go" aria-hidden="true">↗</span>
       </div>
-      <a class="button button-primary listing-details" href="${detailUrl}" aria-label="View details for ${escapeHTML(item.title)}">
-        View details <span aria-hidden="true">→</span>
+      <a class="button button-primary listing-details" href="${detailUrl}" aria-label="${escapeHTML(t("View details for {title}").replace("{title}", item.title))}">
+        ${escapeHTML(t("View details"))} <span aria-hidden="true">→</span>
       </a>
-      <div class="listing-popularity" aria-label="${inviteOpens} invite opens in the last 7 days"><strong data-invite-open-count>${new Intl.NumberFormat().format(inviteOpens)}</strong> invite opens · 7 days</div>
+      <div class="listing-popularity" aria-label="${inviteOpens} ${escapeHTML(t("invite opens in the last 7 days"))}"><strong data-invite-open-count>${new Intl.NumberFormat(numberLocale()).format(inviteOpens)}</strong> ${escapeHTML(t("invite opens · 7 days"))}</div>
       <div class="listing-tags"><span class="listing-tag">${escapeHTML(category)}</span><span class="listing-tag">${escapeHTML(item.language.toUpperCase())}</span>${item.is_adult ? '<span class="listing-tag adult">18+</span>' : ""}</div>
       <div class="listing-card-bottom">
         <span class="verified-label ${item.is_verified ? "" : "unverified"}">${item.is_verified ? "✓ Admin verified" : "✓ Reviewed by admin"}</span>
@@ -85,25 +87,25 @@ function createListingCard(item) {
       </div>
       ${scoreNote}
       ${verificationDetails}
-      <button class="card-report" type="button" data-report="${escapeHTML(item.id)}">Report a problem</button>
-      ${item.is_verified ? `<span class="visually-hidden">${steps} review checks passed. Admin review is not a guarantee of community content.</span>` : ""}
+      <button class="card-report" type="button" data-report="${escapeHTML(item.id)}">${escapeHTML(t("Report a problem"))}</button>
+      ${item.is_verified ? `<span class="visually-hidden">${steps} ${escapeHTML(t("review checks passed. Admin review is not a guarantee of community content."))}</span>` : ""}
     </article>`;
 }
 
 function buildFilterButton(label, value, active, className, icon = "") {
-  return `<button class="${className}${active ? " active" : ""}" type="button" data-filter="${escapeHTML(value)}">${icon}${escapeHTML(label)}</button>`;
+  return `<button class="${className}${active ? " active" : ""}" type="button" data-filter="${escapeHTML(value)}">${icon}${escapeHTML(t(label))}</button>`;
 }
 
 function renderFilters() {
   const platformContainer = $("#platform-filters");
   platformContainer.innerHTML = [
-    buildFilterButton("All platforms", "", !state.platform, "platform-chip"),
+    buildFilterButton(t("All platforms"), "", !state.platform, "platform-chip"),
     ...Object.entries(state.meta.platforms).map(([key, label]) =>
       buildFilterButton(label, key, state.platform === key, "platform-chip", platformBadge(key))),
   ].join("");
   const categoryContainer = $("#category-list");
   categoryContainer.innerHTML = [
-    buildFilterButton("Everything", "", !state.category, "category-chip"),
+    buildFilterButton(t("Everything"), "", !state.category, "category-chip"),
     ...Object.entries(state.meta.categories).map(([key, label]) =>
       buildFilterButton(label, key, state.category === key, `category-chip${key === "adult" ? " adult-chip" : ""}`)),
   ].join("");
@@ -137,7 +139,7 @@ async function loadListings(append = false) {
   const requestId = ++state.requestId;
   if (!append) state.offset = 0;
   loadMore.disabled = true;
-  if (!append) grid.innerHTML = '<div class="loading-state">Finding a few good places…</div>';
+  if (!append) grid.innerHTML = `<div class="loading-state">${escapeHTML(t("Finding a few good places…"))}</div>`;
   const params = new URLSearchParams({
     limit: state.limit,
     offset: append ? state.offset : 0,
@@ -155,26 +157,28 @@ async function loadListings(append = false) {
     if (!response.ok) throw new Error(data.detail || "Could not load the directory.");
     state.total = data.total;
     state.adultAccess = Boolean(data.adult_access);
-    $("#directory-community-total").textContent = new Intl.NumberFormat().format(data.total);
+    $("#directory-community-total").textContent = new Intl.NumberFormat(numberLocale()).format(data.total);
     if (append) grid.insertAdjacentHTML("beforeend", data.items.map(createListingCard).join(""));
     else grid.innerHTML = data.items.map(createListingCard).join("");
-    count.textContent = data.total === 1 ? "1 community" : `${data.total} communities`;
+    count.textContent = data.total === 1
+      ? `1 ${t("community")}`
+      : `${new Intl.NumberFormat(numberLocale()).format(data.total)} ${t("communities")}`;
     emptyState.hidden = data.items.length !== 0 || append;
     loadMore.hidden = state.offset + data.items.length >= state.total;
-    if (!state.total) count.textContent = "A little quiet here";
+    if (!state.total) count.textContent = t("A little quiet here");
     const activeFilters = [];
-    if (state.platform) activeFilters.push(state.meta.platforms[state.platform]);
-    if (state.category) activeFilters.push(state.meta.categories[state.category]);
+    if (state.platform) activeFilters.push(t(state.meta.platforms[state.platform]));
+    if (state.category) activeFilters.push(t(state.meta.categories[state.category]));
     if (state.language) activeFilters.push(state.language.toUpperCase());
     if (state.query) activeFilters.push(`"${state.query}"`);
     const activeFilterSummary = $("#active-filters");
     activeFilterSummary.textContent = activeFilters.length
-      ? `Filtered by: ${activeFilters.join(" · ")}`
+      ? `${t("Filtered by:")} ${activeFilters.join(" · ")}`
       : "";
     activeFilterSummary.hidden = activeFilters.length === 0;
   } catch (error) {
     if (requestId !== state.requestId) return;
-    grid.innerHTML = `<div class="loading-state error-state">${escapeHTML(error.message)}<br><button class="button button-more" id="retry-listings" type="button">Try again</button></div>`;
+    grid.innerHTML = `<div class="loading-state error-state">${escapeHTML(t(error.message))}<br><button class="button button-more" id="retry-listings" type="button">${escapeHTML(t("Try again"))}</button></div>`;
     $("#retry-listings")?.addEventListener("click", () => loadListings());
   } finally {
     if (requestId === state.requestId) loadMore.disabled = false;
@@ -193,7 +197,7 @@ function setOptions(select, entries) {
   for (const [key, label] of Object.entries(entries)) {
     const option = document.createElement("option");
     option.value = key;
-    option.textContent = label;
+    option.textContent = t(label);
     select.append(option);
   }
 }
@@ -206,7 +210,7 @@ async function loadMeta() {
   const topicTotal = Object.keys(state.meta.categories).length;
   $("#directory-platform-total").textContent = platformTotal;
   $("#directory-topic-total").textContent = topicTotal;
-  $("#topic-category-total").textContent = `${topicTotal} categories`;
+  $("#topic-category-total").textContent = `${new Intl.NumberFormat(numberLocale()).format(topicTotal)} ${t("categories")}`;
   renderFilters();
   setOptions(form.elements.platform, state.meta.platforms);
   setOptions(form.elements.kind, state.meta.kinds);
@@ -215,7 +219,7 @@ async function loadMeta() {
   if (state.meta.contact_email) {
     const contactLink = $("#contact-link");
     contactLink.href = `mailto:${encodeURIComponent(state.meta.contact_email)}`;
-    contactLink.textContent = "Contact";
+    contactLink.textContent = t("Contact");
   }
   configureAds(state.meta.ads);
   await loadListings();
@@ -230,7 +234,7 @@ async function loadLanguages() {
   if (!response.ok) throw new Error(data.detail || "Could not load available languages.");
   const select = $("#language-select");
   const selected = state.language;
-  select.replaceChildren(new Option("All languages", ""));
+  select.replaceChildren(new Option(t("All languages"), ""));
   for (const language of data.languages) {
     select.append(new Option(language.toUpperCase(), language));
   }
@@ -331,17 +335,17 @@ form.addEventListener("submit", async (event) => {
       body: JSON.stringify(data),
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.detail || "Your link could not be submitted.");
+    if (!response.ok) throw new Error(t(result.detail || "Your link could not be submitted."));
     formSuccess.hidden = false;
-    formSuccess.textContent = result.message;
+    formSuccess.textContent = t(result.message);
     form.reset();
     $("#description-count").textContent = "0";
   } catch (error) {
     formError.hidden = false;
-    formError.textContent = error.message;
+    formError.textContent = t(error.message);
   } finally {
     button.disabled = false;
-    button.innerHTML = 'Send for review <span aria-hidden="true">→</span>';
+    button.innerHTML = `${escapeHTML(t("Send for review"))} <span aria-hidden="true">→</span>`;
   }
 });
 
@@ -356,7 +360,7 @@ $("#confirm-age").addEventListener("click", async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ confirmed: true }),
     });
-    if (!response.ok) throw new Error("We could not save your age confirmation. Please try again.");
+    if (!response.ok) throw new Error(t("We could not save your age confirmation. Please try again."));
     state.adultAccess = true;
     ageDialog.close();
     renderFilters();
@@ -365,7 +369,7 @@ $("#confirm-age").addEventListener("click", async () => {
     });
     loadListings();
   } catch (requestError) {
-    error.textContent = requestError.message;
+    error.textContent = t(requestError.message);
     error.hidden = false;
   } finally {
     button.disabled = false;
@@ -408,13 +412,13 @@ reportForm.addEventListener("submit", async (event) => {
       body: JSON.stringify(payload),
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.detail || "Your report could not be sent.");
+    if (!response.ok) throw new Error(t(result.detail || "Your report could not be sent."));
     successBox.hidden = false;
-    successBox.textContent = result.message;
+    successBox.textContent = t(result.message);
     reportForm.reset();
   } catch (error) {
     errorBox.hidden = false;
-    errorBox.textContent = error.message;
+    errorBox.textContent = t(error.message);
   } finally {
     submitButton.disabled = false;
   }
