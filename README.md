@@ -174,6 +174,10 @@ listing detail page, and no more than once per 12 hours per browser using
 `localStorage`. Adult listings remain behind the existing age confirmation;
 the Popunder is not separately targeted by listing category.
 
+The Adsterra Social Bar is also separate from AdSense and loads on the
+directory and listing detail pages. It is not separately targeted by listing
+category.
+
 ## Tests
 
 ```bash

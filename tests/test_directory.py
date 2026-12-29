@@ -75,6 +75,21 @@ def test_listing_detail_page_uses_detail_template_and_rejects_invalid_ids():
     assert invalid.status_code == 404
 
 
+def test_adsterra_socialbar_is_loaded_on_directory_and_detail_pages():
+    socialbar_src = "https://brijmohan.org/14/eec870765af28d653545278244a03e7b"
+    popunder_src = "https://ahuramazda.org/1/d9d1299517f0b4640539b527d8345a0d"
+    with TestClient(main.app) as client:
+        directory_page = client.get("/")
+        detail_page = client.get(
+            "/listing/12345678-1234-1234-1234-123456789abc"
+        )
+
+    for page in (directory_page, detail_page):
+        assert page.status_code == 200
+        assert f'<script data-cfasync="false" src="{socialbar_src}"></script>' in page.text
+        assert popunder_src not in page.text
+
+
 def test_adult_listings_join_everything_after_cookie_confirmation(tmp_path, monkeypatch):
     database = Database(str(tmp_path / "directory.db"))
     monkeypatch.setattr(main, "database", database)
