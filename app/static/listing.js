@@ -10,10 +10,6 @@ function escapeHTML(value) {
   })[char]);
 }
 
-function platformLetter(platform) {
-  return ({ telegram: "t", whatsapp: "w", discord: "d", signal: "s" })[platform] || "?";
-}
-
 function loadPopunderAfterJoinClick() {
   if (document.querySelector("script[data-gather-adsterra-popunder]")) return;
 
@@ -92,7 +88,7 @@ function renderListing(item, meta) {
     <article class="detail-panel">
       <header class="detail-heading">
         <div class="detail-avatar" aria-hidden="true">
-          <span class="platform-badge detail-platform-icon badge-${escapeHTML(item.platform)}">${platformLetter(item.platform)}</span>
+          <span class="platform-badge detail-platform-icon badge-${escapeHTML(item.platform)}"><img src="/static/platforms/${escapeHTML(item.platform)}.svg" alt="" aria-hidden="true"></span>
           <img class="detail-community-image" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer">
         </div>
         <div class="detail-heading-copy">

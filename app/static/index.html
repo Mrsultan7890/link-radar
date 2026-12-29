@@ -31,16 +31,21 @@
   <main>
     <section class="hero">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="eyebrow-dot"></span> Good people. Good conversations.</p>
-        <h1>Find your<br><span>kind of corner.</span></h1>
-        <p class="hero-description">A considered directory of groups, channels, communities and bots worth your time.</p>
+        <p class="eyebrow"><span class="eyebrow-dot"></span> The community directory</p>
+        <h1>Find your next<br><span>community.</span></h1>
+        <p class="hero-description">Browse public groups, channels, servers and bots across Telegram, WhatsApp, Discord and Signal. Search by topic, language or name.</p>
         <form class="search-form" id="search-form" role="search">
           <span class="search-icon" aria-hidden="true">⌕</span>
           <label class="visually-hidden" for="search-input">Search communities</label>
           <input id="search-input" type="search" maxlength="80" placeholder="Try “design”, “Hindi”, or “gaming”">
-          <button class="button button-primary search-button" type="submit">Find a community <span aria-hidden="true">→</span></button>
+          <button class="button button-primary search-button" type="submit">Explore directory <span aria-hidden="true">→</span></button>
         </form>
-        <div class="hero-footnote"><span aria-hidden="true">✳</span> Every listing is reviewed by a person before it goes live.</div>
+        <div class="directory-stats" aria-label="Directory at a glance">
+          <div><strong id="directory-community-total">—</strong><span>matching listings</span></div>
+          <div><strong id="directory-platform-total">4</strong><span>platforms</span></div>
+          <div><strong id="directory-topic-total">19</strong><span>topics</span></div>
+        </div>
+        <div class="hero-footnote"><span aria-hidden="true">✳</span> Human-reviewed links. Join on the original platform.</div>
       </div>
       <div class="hero-art" aria-hidden="true">
         <div class="orbit orbit-one"></div>
@@ -48,16 +53,16 @@
         <div class="orbit orbit-three"></div>
         <div class="art-note note-top"><span class="note-dot dot-green"></span> your next favorite group</div>
         <div class="art-card card-main">
-          <div class="art-card-top"><span class="platform-badge badge-telegram">t</span><span class="art-pill">COMMUNITY</span><span class="art-stars">✳</span></div>
+          <div class="art-card-top"><span class="platform-badge badge-telegram"><img src="/static/platforms/telegram.svg" alt="" aria-hidden="true"></span><span class="art-pill">COMMUNITY</span><span class="art-stars">✳</span></div>
           <div class="art-title">The little<br>ideas club</div>
           <div class="art-description">For curious minds, side projects and the joy of making things.</div>
           <div class="art-card-bottom"><span class="art-category">Creative work</span><span class="art-arrow">↗</span></div>
         </div>
         <div class="art-card card-small card-left">
-          <span class="platform-badge badge-discord">d</span><div><strong>Indie Game Garden</strong><small>Games · English</small></div>
+          <span class="platform-badge badge-discord"><img src="/static/platforms/discord.svg" alt="" aria-hidden="true"></span><div><strong>Indie Game Garden</strong><small>Games · English</small></div>
         </div>
         <div class="art-card card-small card-right">
-          <span class="platform-badge badge-whatsapp">w</span><div><strong>Sunday in Delhi</strong><small>Local · Hindi</small></div>
+          <span class="platform-badge badge-whatsapp"><img src="/static/platforms/whatsapp.svg" alt="" aria-hidden="true"></span><div><strong>Sunday in Delhi</strong><small>Local · Hindi</small></div>
         </div>
         <div class="art-note note-bottom"><span class="note-spark">✦</span> something good is out there</div>
         <span class="art-sun"></span><span class="art-flower">✳</span>
@@ -65,16 +70,16 @@
     </section>
 
     <section class="platform-strip" aria-label="Browse by platform">
-      <p>YOUR PEOPLE, WHERE THEY ARE</p>
+      <p>BROWSE BY PLATFORM</p>
       <div class="platform-filters" id="platform-filters"></div>
     </section>
 
     <section class="directory-section" id="discover">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">A good place to start</p>
-          <h2>Find your people.</h2>
-          <p class="section-subtitle">Small corners of the internet, picked with care.</p>
+          <p class="eyebrow">Search, filter, discover</p>
+          <h2>Explore the directory.</h2>
+          <p class="section-subtitle">Compare communities by platform, topic, language and recent activity.</p>
         </div>
         <div class="view-tools">
           <label class="visually-hidden" for="language-select">Filter by language</label>
@@ -89,7 +94,10 @@
           </select>
         </div>
       </div>
-      <div class="category-list" id="category-list" aria-label="Browse by category"></div>
+      <div class="topic-browser">
+        <div class="topic-browser-heading"><strong>Browse by topic</strong><span id="topic-category-total">19 categories</span></div>
+        <div class="category-list" id="category-list" aria-label="Browse by category"></div>
+      </div>
       <div class="active-filters" id="active-filters" hidden></div>
       <div class="directory-meta"><span id="result-count">A few good places to begin</span><span class="review-note"><span class="note-dot dot-green"></span> Human-reviewed directory</span></div>
       <div class="listing-grid" id="listing-grid" aria-live="polite"></div>

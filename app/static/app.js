@@ -31,12 +31,8 @@ function escapeHTML(value) {
   })[char]);
 }
 
-function platformLetter(platform) {
-  return ({ telegram: "t", whatsapp: "w", discord: "d", signal: "s" })[platform] || "?";
-}
-
 function platformBadge(platform) {
-  return `<span class="platform-mini badge-${escapeHTML(platform)}">${platformLetter(platform)}</span>`;
+  return `<span class="platform-mini badge-${escapeHTML(platform)}"><img src="/static/platforms/${escapeHTML(platform)}.svg" alt="" aria-hidden="true"></span>`;
 }
 
 function createListingCard(item) {
@@ -62,7 +58,7 @@ function createListingCard(item) {
   return `
     <article class="listing-card">
       <div class="listing-card-top">
-        <span class="platform-badge badge-${escapeHTML(item.platform)}">${platformLetter(item.platform)}</span>
+        <span class="platform-badge badge-${escapeHTML(item.platform)}"><img src="/static/platforms/${escapeHTML(item.platform)}.svg" alt="" aria-hidden="true"></span>
         ${previewImage}
         <span class="listing-platform">${escapeHTML(platform)}</span>
         <span class="listing-type">${escapeHTML(kind)}</span>
@@ -154,6 +150,7 @@ async function loadListings(append = false) {
     if (!response.ok) throw new Error(data.detail || "Could not load the directory.");
     state.total = data.total;
     state.adultAccess = Boolean(data.adult_access);
+    $("#directory-community-total").textContent = new Intl.NumberFormat().format(data.total);
     if (append) grid.insertAdjacentHTML("beforeend", data.items.map(createListingCard).join(""));
     else grid.innerHTML = data.items.map(createListingCard).join("");
     count.textContent = data.total === 1 ? "1 community" : `${data.total} communities`;
@@ -200,6 +197,11 @@ async function loadMeta() {
   const response = await fetch("/api/meta");
   if (!response.ok) throw new Error("Could not load directory settings.");
   state.meta = await response.json();
+  const platformTotal = Object.keys(state.meta.platforms).length;
+  const topicTotal = Object.keys(state.meta.categories).length;
+  $("#directory-platform-total").textContent = platformTotal;
+  $("#directory-topic-total").textContent = topicTotal;
+  $("#topic-category-total").textContent = `${topicTotal} categories`;
   renderFilters();
   setOptions(form.elements.platform, state.meta.platforms);
   setOptions(form.elements.kind, state.meta.kinds);

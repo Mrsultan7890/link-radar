@@ -764,6 +764,7 @@ async def _advance_admin_submission(
     field = draft["step"]
     value = answer.strip()
     error: str | None = None
+    adult_category_changed = False
 
     if field == "platform":
         value = _catalog_choice(value, PLATFORMS)
@@ -808,10 +809,13 @@ async def _advance_admin_submission(
         answer_lower = value.casefold()
         if answer_lower in {"yes", "y"}:
             values["is_adult"] = True
-        elif answer_lower in {"no", "n"} and values.get("category") != "adult":
+        elif answer_lower in {"no", "n"}:
             values["is_adult"] = False
+            if values.get("category") == "adult":
+                values["category"] = "other"
+                adult_category_changed = True
         else:
-            error = "Reply yes or no. Adult-category listings require 18+ confirmation."
+            error = "Reply yes or no."
 
     draft["updated_at"] = time.monotonic()
     if error:
@@ -847,10 +851,13 @@ async def _advance_admin_submission(
         return "Could not save the listing because of a database error."
 
     _admin_submission_drafts.pop(draft_key, None)
-    return (
+    reply = (
         f"Saved “{item['title']}” as pending review. "
         "It stays private until approved."
     )
+    if adult_category_changed:
+        reply += " Category changed from Adult (18+) to Other because you answered no."
+    return reply
 
 
 def _catalog_choice(value: str, catalog: dict[str, str]) -> str | None:
@@ -874,7 +881,10 @@ def _admin_submission_prompt(field: str) -> str:
         "description": "Send a short description (8–280 characters).",
         "category": f"Choose a category: {', '.join(CATEGORIES.values())}.",
         "language": "Send a language code like en or hi.",
-        "is_adult": "Is this community intended for adults (18+)? Reply yes or no.",
+        "is_adult": (
+            "Is this community intended for adults (18+)? Reply yes or no. "
+            "If you chose Adult and reply no, the category changes to Other."
+        ),
     }
     return prompts[field]
 

@@ -90,6 +90,21 @@ def test_adsterra_socialbar_is_loaded_on_directory_and_detail_pages():
         assert popunder_src not in page.text
 
 
+def test_platform_logo_assets_are_available():
+    platforms = ("telegram", "whatsapp", "discord", "signal")
+    with TestClient(main.app) as client:
+        for platform in platforms:
+            response = client.get(f"/static/platforms/{platform}.svg")
+            assert response.status_code == 200
+            assert b"<svg" in response.content
+
+        home = client.get("/")
+
+    assert "The community directory" in home.text
+    assert 'id="directory-community-total"' in home.text
+    assert "Explore the directory." in home.text
+
+
 def test_adult_listings_join_everything_after_cookie_confirmation(tmp_path, monkeypatch):
     database = Database(str(tmp_path / "directory.db"))
     monkeypatch.setattr(main, "database", database)
