@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f7f4">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <meta name="description" content="{{META_DESCRIPTION}}">
+  <link rel="canonical" href="{{CANONICAL_URL}}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{PAGE_TITLE}}">
+  <meta property="og:description" content="{{META_DESCRIPTION}}">
+  <meta property="og:url" content="{{CANONICAL_URL}}">
+  <title>{{PAGE_TITLE}}</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="application/ld+json">{{STRUCTURED_DATA}}</script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Gather home">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>gather<span class="brand-period">.</span></span>
+    </a>
+    <a class="button button-small button-outline" href="/">All communities <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <main class="platform-page">
+    <nav class="platform-breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Gather</a><span aria-hidden="true">/</span><span>{{PLATFORM_NAME}} directory</span>
+    </nav>
+    <section class="platform-page-hero">
+      <div class="platform-page-hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> Browse by platform</p>
+        <h1>{{PAGE_HEADING}}</h1>
+        <p class="platform-page-intro">{{INTRO}}</p>
+        <div class="platform-page-count"><strong>{{LISTING_COUNT}}</strong> approved public listings</div>
+      </div>
+      <span class="platform-page-logo platform-badge badge-{{PLATFORM_SLUG}}" aria-hidden="true">
+        <img src="/static/platforms/{{PLATFORM_SLUG}}.svg" alt="">
+      </span>
+    </section>
+
+    <section class="platform-page-about">
+      <div>
+        <p class="eyebrow">{{PLATFORM_NAME}} discovery</p>
+        <h2>{{ABOUT_HEADING}}</h2>
+      </div>
+      <div>
+        <p>{{ABOUT_COPY}}</p>
+        <a class="platform-guide-link" href="{{GUIDE_URL}}">{{GUIDE_LABEL}} <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+
+    <section class="platform-page-listings" id="platform-listings">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Reviewed community links</p>
+          <h2>{{LISTING_HEADING}}</h2>
+          <p class="section-subtitle">Open a listing for its description and details before joining on {{PLATFORM_NAME}}.</p>
+        </div>
+      </div>
+      <div class="listing-grid">{{LISTING_CARDS}}</div>
+      <a class="button button-primary platform-more-link" href="{{MORE_LISTINGS_URL}}">Browse all {{PLATFORM_NAME}} listings <span aria-hidden="true">→</span></a>
+    </section>
+
+    <nav class="platform-related" aria-label="Other platform directories">
+      <strong>Explore other platforms</strong>
+      <div>{{PLATFORM_LINKS}}</div>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand footer-brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>gather<span class="brand-period">.</span></span></a>
+    <p>An independent directory. Community links lead to third-party platforms.</p>
+    <div class="footer-links"><a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/guidelines">Guidelines</a></div>
+  </footer>
+  <script data-cfasync="false" src="https://brijmohan.org/14/eec870765af28d653545278244a03e7b"></script>
+</body>
+</html>

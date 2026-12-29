@@ -1,5 +1,6 @@
 import asyncio
 import html
+import json
 import logging
 import re
 import sqlite3
@@ -65,6 +66,44 @@ GUIDE_SLUGS = (
     "find-18-plus-channels-safely",
     "adult-video-links-safety",
 )
+PLATFORM_PAGE_CONTENT = {
+    "telegram": {
+        "title": "Telegram Groups and Channels to Join | Gather",
+        "description": "Find public Telegram groups and channels by topic and language. Browse reviewed community links and check each listing before joining.",
+        "heading": "Find public Telegram groups and channels",
+        "intro": "Explore public Telegram groups and channels by topic, language, and community type. Review a listing before opening its Telegram link.",
+        "about_heading": "Explore Telegram groups and channels",
+        "about": "Telegram groups are built for member conversations, while channels mainly share updates from admins. Public links often use t.me. Check the group description and rules so you know what is shared and whether members can post.",
+        "guide_slug": "find-telegram-groups",
+    },
+    "whatsapp": {
+        "title": "Public WhatsApp Groups to Join | Gather",
+        "description": "Discover public WhatsApp group links by interest, language, and community type. Review each listing before opening its invite.",
+        "heading": "Find public WhatsApp groups",
+        "intro": "Browse public WhatsApp groups for shared interests, local communities, learning, and more. Listings include a description to help you decide whether an invite is relevant.",
+        "about_heading": "Browse WhatsApp group invites",
+        "about": "WhatsApp groups bring conversations into a shared chat. Invite links can be revoked or changed by group admins, so an old link may stop working. Check the group name and purpose before joining, and avoid sharing personal information with people you do not know.",
+        "guide_slug": "find-whatsapp-groups",
+    },
+    "discord": {
+        "title": "Discord Servers to Join | Gather",
+        "description": "Find public Discord servers for gaming, learning, hobbies, and more. Browse reviewed listings and check each server before joining.",
+        "heading": "Find public Discord servers",
+        "intro": "Explore public Discord servers by topic and language, from gaming communities to study groups and creative projects. Read the listing before opening a server invite.",
+        "about_heading": "Explore Discord servers by interest",
+        "about": "Discord servers organize conversations into channels, often with separate spaces for announcements, questions, and voice chat. Server rules and moderation are set by their owners. Review those details and use Discord's safety controls if a community is not a good fit.",
+        "guide_slug": "find-discord-servers",
+    },
+    "signal": {
+        "title": "Public Signal Groups to Join | Gather",
+        "description": "Browse public Signal group links by topic and language. Check each community description before opening its Signal invite.",
+        "heading": "Find public Signal groups",
+        "intro": "Discover public Signal groups for interests, communities, and conversation. Browse available listings and review the group information before opening an invite.",
+        "about_heading": "Browse Signal group invites",
+        "about": "Signal group invite links are managed by group members and may be disabled or reset. Check that a listing matches the group you intend to join. Signal conversations are end-to-end encrypted, but group membership and profile visibility still depend on your settings.",
+        "guide_slug": "find-signal-groups",
+    },
+}
 EMAIL_PATTERN = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,24}$")
 _submission_windows: dict[str, list[float]] = {}
 _rate_lock = asyncio.Lock()
@@ -296,6 +335,26 @@ async def home():
     return _html_page(STATIC_DIR / "index.html", "/")
 
 
+@app.get("/telegram")
+async def telegram_directory_page(request: Request):
+    return await _platform_directory_page("telegram", request)
+
+
+@app.get("/whatsapp")
+async def whatsapp_directory_page(request: Request):
+    return await _platform_directory_page("whatsapp", request)
+
+
+@app.get("/discord")
+async def discord_directory_page(request: Request):
+    return await _platform_directory_page("discord", request)
+
+
+@app.get("/signal")
+async def signal_directory_page(request: Request):
+    return await _platform_directory_page("signal", request)
+
+
 @app.get("/listing/{listing_id}")
 async def listing_detail_page(listing_id: str):
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", listing_id):
@@ -328,6 +387,111 @@ def _html_page(path: Path, canonical_path: str) -> Response:
         html.escape(_canonical_url(canonical_path), quote=True),
     )
     return Response(content, media_type="text/html; charset=utf-8")
+
+
+def _platform_listing_card(item: dict[str, Any], platform: str) -> str:
+    listing_id = html.escape(item["id"], quote=True)
+    title = html.escape(item["title"])
+    description = html.escape(item["description"])
+    category = html.escape(CATEGORIES.get(item["category"], item["category"]))
+    kind = html.escape(KINDS.get(item["kind"], item["kind"]))
+    language = html.escape(item["language"].upper())
+    platform_name = html.escape(PLATFORMS[platform])
+    return (
+        '<article class="listing-card">'
+        '<div class="listing-card-top">'
+        f'<span class="platform-badge badge-{platform}">'
+        f'<img src="/static/platforms/{platform}.svg" alt="" aria-hidden="true"></span>'
+        f'<span class="listing-platform">{platform_name}</span>'
+        f'<span class="listing-type">{kind}</span>'
+        "</div>"
+        f'<h3 class="listing-title"><a class="listing-title-link" href="/listing/{listing_id}">{title}</a></h3>'
+        f'<p class="listing-description">{description}</p>'
+        '<div class="listing-tags">'
+        f'<span class="listing-tag">{category}</span>'
+        f'<span class="listing-tag">{language}</span>'
+        "</div>"
+        f'<a class="button button-primary listing-details" href="/listing/{listing_id}">View details <span aria-hidden="true">→</span></a>'
+        "</article>"
+    )
+
+
+async def _platform_directory_page(platform: str, request: Request) -> Response:
+    content = PLATFORM_PAGE_CONTENT[platform]
+    listings, total = await database.list_listings(
+        status="approved",
+        adult_allowed=has_adult_access(request),
+        platform=platform,
+        sort="curated",
+        limit=12,
+    )
+    canonical_path = f"/{platform}"
+    canonical_url = _canonical_url(canonical_path)
+    name = PLATFORMS[platform]
+    listing_cards = "".join(
+        _platform_listing_card(item, platform) for item in listings
+    )
+    if not listings:
+        listing_cards = (
+            '<p class="platform-empty">No public communities are listed here yet. '
+            "Check back later or explore another platform.</p>"
+        )
+    item_list = {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": content["title"],
+        "description": content["description"],
+        "url": canonical_url,
+        "mainEntity": {
+            "@type": "ItemList",
+            "itemListElement": [
+                {
+                    "@type": "ListItem",
+                    "position": index,
+                    "name": item["title"],
+                    "url": _canonical_url(f"/listing/{item['id']}"),
+                }
+                for index, item in enumerate(listings, start=1)
+            ],
+        },
+    }
+    structured_data = json.dumps(item_list, ensure_ascii=False).replace(
+        "<",
+        "\\u003c",
+    )
+    platform_links = "".join(
+        f'<a href="/{slug}">{html.escape(platform_name)}</a>'
+        for slug, platform_name in PLATFORMS.items()
+        if slug != platform
+    )
+    template = (STATIC_DIR / "platform.html").read_text(encoding="utf-8")
+    replacements = {
+        "{{CANONICAL_URL}}": html.escape(canonical_url, quote=True),
+        "{{PAGE_TITLE}}": html.escape(content["title"]),
+        "{{META_DESCRIPTION}}": html.escape(content["description"], quote=True),
+        "{{PLATFORM_NAME}}": html.escape(name),
+        "{{PLATFORM_SLUG}}": platform,
+        "{{PAGE_HEADING}}": html.escape(content["heading"]),
+        "{{INTRO}}": html.escape(content["intro"]),
+        "{{ABOUT_HEADING}}": html.escape(content["about_heading"]),
+        "{{ABOUT_COPY}}": html.escape(content["about"]),
+        "{{GUIDE_URL}}": f"/guides/{content['guide_slug']}",
+        "{{GUIDE_LABEL}}": html.escape(f"Read our {name} guide"),
+        "{{LISTING_HEADING}}": html.escape(
+            f"Public {name} communities to explore"
+        ),
+        "{{LISTING_COUNT}}": f"{total:,}",
+        "{{LISTING_CARDS}}": listing_cards,
+        "{{PLATFORM_LINKS}}": platform_links,
+        "{{MORE_LISTINGS_URL}}": f"/?platform={platform}#discover",
+        "{{STRUCTURED_DATA}}": structured_data,
+    }
+    template = re.sub(
+        r"\{\{[A-Z_]+\}\}",
+        lambda match: replacements[match.group(0)],
+        template,
+    )
+    return Response(template, media_type="text/html; charset=utf-8")
 
 
 @app.get("/about")
@@ -365,6 +529,7 @@ async def sitemap():
         "/privacy",
         "/terms",
         "/guidelines",
+        *(f"/{platform}" for platform in PLATFORM_PAGE_CONTENT),
         *(f"/guides/{slug}" for slug in GUIDE_SLUGS),
     )
     entries = "".join(

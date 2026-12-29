@@ -1,6 +1,11 @@
+const requestedPlatform = new URLSearchParams(window.location.search).get("platform");
+const initialPlatform = ["telegram", "whatsapp", "discord", "signal"].includes(requestedPlatform)
+  ? requestedPlatform
+  : "";
+
 const state = {
   meta: null,
-  platform: "",
+  platform: initialPlatform,
   category: "",
   language: "",
   query: "",

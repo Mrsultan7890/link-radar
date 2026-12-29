@@ -1,8 +1,12 @@
+import asyncio
+import json
+import re
 import xml.etree.ElementTree as ET
 
 from fastapi.testclient import TestClient
 
 import app.main as main
+from app.catalog import DEFAULT_CHECKS
 from app.database import Database
 
 
@@ -26,6 +30,7 @@ def test_sitemap_includes_all_guides_and_legal_pages(tmp_path, monkeypatch):
         "/privacy",
         "/terms",
         "/guidelines",
+        *(f"/{platform}" for platform in main.PLATFORM_PAGE_CONTENT),
         *(f"/guides/{slug}" for slug in main.GUIDE_SLUGS),
     }
     assert locations == {f"https://gather.example{path}" for path in expected_paths}
@@ -46,6 +51,128 @@ def test_guides_have_unique_titles_descriptions_and_canonicals(tmp_path, monkeyp
             assert 'href="/guides/' not in response.text
 
         assert client.get("/guides/not-a-guide").status_code == 404
+
+
+def test_platform_pages_have_unique_seo_metadata_and_structured_data(
+    tmp_path,
+    monkeypatch,
+):
+    monkeypatch.setattr(main, "database", Database(str(tmp_path / "directory.db")))
+    monkeypatch.setattr(main.settings, "public_base_url", "https://gather.example")
+    titles = set()
+    descriptions = set()
+
+    with TestClient(main.app) as client:
+        assert set(main.PLATFORM_PAGE_CONTENT) == set(main.PLATFORMS)
+        for platform, content in main.PLATFORM_PAGE_CONTENT.items():
+            response = client.get(f"/{platform}")
+            assert response.status_code == 200
+            assert f"<title>{content['title']}</title>" in response.text
+            assert f"<h1>{content['heading']}</h1>" in response.text
+            assert (
+                f'<meta name="description" content="{content["description"]}">'
+                in response.text
+            )
+            assert (
+                f'<meta property="og:url" content="https://gather.example/{platform}">'
+                in response.text
+            )
+            assert (
+                f'<link rel="canonical" href="https://gather.example/{platform}">'
+                in response.text
+            )
+            assert f'href="/guides/{content["guide_slug"]}"' in response.text
+            titles.add(content["title"])
+            descriptions.add(content["description"])
+
+            structured = re.search(
+                r'<script type="application/ld\+json">(.*?)</script>',
+                response.text,
+            )
+            assert structured is not None
+            assert json.loads(structured.group(1))["@type"] == "CollectionPage"
+
+        home = client.get("/")
+
+    assert len(titles) == len(main.PLATFORM_PAGE_CONTENT)
+    assert len(descriptions) == len(main.PLATFORM_PAGE_CONTENT)
+    for platform in main.PLATFORM_PAGE_CONTENT:
+        assert f'href="/{platform}"' in home.text
+
+
+def test_platform_pages_server_render_only_matching_approved_listings(
+    tmp_path,
+    monkeypatch,
+):
+    database = Database(str(tmp_path / "directory.db"))
+    monkeypatch.setattr(main, "database", database)
+    monkeypatch.setattr(main, "_submission_windows", {})
+
+    with TestClient(main.app) as client:
+        telegram = client.post(
+            "/api/submissions",
+            json={
+                "platform": "telegram",
+                "kind": "group",
+                "category": "technology",
+                "language": "en",
+                "url": "https://t.me/platform_page_test",
+                "title": "Telegram <strong>community</strong>",
+                "description": "A Telegram listing visible on its platform page.",
+            },
+        )
+        discord = client.post(
+            "/api/submissions",
+            json={
+                "platform": "discord",
+                "kind": "server",
+                "category": "gaming",
+                "language": "en",
+                "url": "https://discord.gg/platformpagetest",
+                "title": "Discord-only server",
+                "description": "A Discord listing visible on its platform page.",
+            },
+        )
+        assert telegram.status_code == 202
+        assert discord.status_code == 202
+
+    async def approve_submissions():
+        for response, category in (
+            (telegram, "technology"),
+            (discord, "gaming"),
+        ):
+            await database.review_listing(
+                response.json()["id"],
+                action="approve",
+                score=None,
+                score_note="",
+                is_verified=False,
+                checks={key: True for key in DEFAULT_CHECKS},
+                adult=False,
+                category=category,
+            )
+
+    asyncio.run(approve_submissions())
+
+    with TestClient(main.app) as client:
+        telegram_page = client.get("/telegram")
+        discord_page = client.get("/discord")
+
+    assert "Telegram &lt;strong&gt;community&lt;/strong&gt;" in telegram_page.text
+    assert "Discord-only server" not in telegram_page.text
+    assert "Telegram <strong>community</strong>" not in telegram_page.text
+    assert "Discord-only server" in discord_page.text
+    assert "Telegram <strong>community</strong>" not in discord_page.text
+    assert "href=\"/?platform=telegram#discover\"" in telegram_page.text
+    structured = re.search(
+        r'<script type="application/ld\+json">(.*?)</script>',
+        telegram_page.text,
+    )
+    assert structured is not None
+    listing_name = json.loads(structured.group(1))["mainEntity"][
+        "itemListElement"
+    ][0]["name"]
+    assert listing_name == "Telegram <strong>community</strong>"
 
 
 def test_guides_are_not_linked_from_home_but_are_crawlable(tmp_path, monkeypatch):

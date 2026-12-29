@@ -30,6 +30,7 @@ def test_favicon_is_linked_on_every_html_page():
         "/privacy",
         "/terms",
         "/guidelines",
+        *(f"/{platform}" for platform in main.PLATFORM_PAGE_CONTENT),
         *(f"/guides/{slug}" for slug in main.GUIDE_SLUGS),
     ]
     with TestClient(main.app) as client:
