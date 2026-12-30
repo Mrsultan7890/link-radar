@@ -16,8 +16,17 @@ def test_sitemap_includes_all_guides_and_legal_pages(tmp_path, monkeypatch):
 
     with TestClient(main.app) as client:
         response = client.get("/sitemap.xml")
+        robots = client.get("/robots.txt")
 
     assert response.status_code == 200
+    assert robots.status_code == 200
+    assert robots.headers["content-type"].startswith("text/plain")
+    assert robots.text == (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /api/\n"
+        "Sitemap: https://gather.example/sitemap.xml\n"
+    )
     root = ET.fromstring(response.content)
     namespace = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     locations = {

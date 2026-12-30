@@ -1,6 +1,7 @@
 (() => {
   const hindi = {
     "About Gather": "Gather के बारे में",
+    "Automatic": "स्वचालित",
     "A little care goes a long way": "थोड़ी-सी सावधानी बहुत काम आती है",
     "A person takes a look": "एक व्यक्ति इसकी जाँच करता है",
     "A person will review your report. No account or contact details needed.": "आपकी रिपोर्ट की समीक्षा एक व्यक्ति करेगा। खाते या संपर्क जानकारी की ज़रूरत नहीं है।",
@@ -595,13 +596,7 @@
   const localeStorageKey = "gather_ui_language";
   const supported = new Set(["en", "hi"]);
 
-  function detectLanguage() {
-    try {
-      const saved = localStorage.getItem(localeStorageKey);
-      if (supported.has(saved)) return saved;
-    } catch (error) {
-      console.warn("Could not read the saved language preference.", error);
-    }
+  function detectBrowserLanguage() {
     const candidates = navigator.languages?.length
       ? navigator.languages
       : [navigator.language || "en"];
@@ -612,7 +607,20 @@
     return "en";
   }
 
-  let locale = detectLanguage();
+  function getSavedLanguagePreference() {
+    try {
+      const saved = localStorage.getItem(localeStorageKey);
+      return saved === "auto" || supported.has(saved) ? saved : null;
+    } catch (error) {
+      console.warn("Could not read the saved language preference.", error);
+      return null;
+    }
+  }
+
+  let languagePreference = getSavedLanguagePreference();
+  let locale = languagePreference && languagePreference !== "auto"
+    ? languagePreference
+    : detectBrowserLanguage();
 
   function translate(value) {
     const text = normalize(String(value));
@@ -653,12 +661,16 @@
     if (!header) return;
     const control = document.createElement("label");
     control.className = "site-language-control";
-    control.innerHTML = '<span aria-hidden="true">文</span><select id="site-language-select" aria-label="Language selector"><option value="en">English</option><option value="hi">हिन्दी</option></select>';
+    control.innerHTML = `<span aria-hidden="true">文</span><select id="site-language-select" aria-label="${translations.get("Language selector") || "Language selector"}"><option value="auto">${translate("Automatic")}</option><option value="en">English</option><option value="hi">हिन्दी</option></select>`;
     const select = control.querySelector("select");
-    select.value = locale;
+    select.value = languagePreference || "auto";
     select.addEventListener("change", () => {
       try {
-        localStorage.setItem(localeStorageKey, select.value);
+        if (select.value === "auto") {
+          localStorage.removeItem(localeStorageKey);
+        } else {
+          localStorage.setItem(localeStorageKey, select.value);
+        }
       } catch (error) {
         console.warn("Could not save the language preference.", error);
       }

@@ -50,6 +50,7 @@ def test_favicon_and_localization_are_available_on_every_html_page():
         localization = client.get("/static/i18n.js")
         assert localization.status_code == 200
         assert b"gather_ui_language" in localization.content
+        assert b'<option value="auto">' in localization.content
 
 
 def test_submissions_remain_private_until_approved(tmp_path, monkeypatch):

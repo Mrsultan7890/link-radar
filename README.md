@@ -30,6 +30,12 @@ published until a moderator reviews them.
 When Telegram moderation is configured, confirmed failures are sent to the
 moderation chat for human review; the checker never removes a listing.
 
+The interface language selector defaults to the browser's preferred language
+when it is supported. Hindi and English are currently translated; other
+languages fall back to English. Visitors can choose Hindi or English manually,
+or select Automatic to follow their browser preference again. Community
+submissions and reviewer notes remain in their original language.
+
 ## Run locally
 
 ```bash
