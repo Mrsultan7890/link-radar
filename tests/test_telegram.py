@@ -22,6 +22,14 @@ def _new_listing():
     }
 
 
+def test_httpx_request_logs_are_suppressed():
+    import logging
+
+    from app import main
+
+    assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+
+
 def test_telegram_score_controls_require_authorized_admin(tmp_path, monkeypatch):
     database = Database(str(tmp_path / "directory.db"))
     monkeypatch.setattr(telegram, "database", database)

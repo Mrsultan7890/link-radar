@@ -44,6 +44,7 @@ from app.submissions import LANGUAGE_PATTERN, build_listing_submission
 from app.telegram import notification_worker, run_review_bot
 
 logging.basicConfig(level=logging.INFO)
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).parent / "static"
 GOOGLE_VERIFICATION_FILE = (
