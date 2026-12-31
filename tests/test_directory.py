@@ -1,4 +1,6 @@
 import asyncio
+import json
+import re
 import sqlite3
 
 import pytest
@@ -51,6 +53,31 @@ def test_favicon_and_localization_are_available_on_every_html_page():
         assert localization.status_code == 200
         assert b"gather_ui_language" in localization.content
         assert b'<option value="auto">' in localization.content
+        assert all(
+            f'<option value="{locale}">'.encode() in localization.content
+            for locale in ("es", "pt", "ru")
+        )
+
+        source = localization.content.decode()
+        dictionary = source.split("const hindi = {", 1)[1].split("\n  };", 1)[0]
+        keys = [
+            json.loads(key)
+            for key in re.findall(r"^    (\"(?:[^\"\\]|\\.)*\"):", dictionary, re.M)
+        ]
+        assert not any(key.isdigit() for key in keys)
+        expected_entries = len(keys)
+        expected_headlines = {
+            "es": "Encuentra tu próxima",
+            "pt": "Encontre sua próxima",
+            "ru": "Найдите следующее",
+        }
+        for locale in ("es", "pt", "ru"):
+            translations = client.get(f"/static/locales/{locale}.json")
+            assert translations.status_code == 200
+            values = json.loads(translations.content)
+            assert len(values) == expected_entries
+            assert all(isinstance(value, str) and value for value in values)
+            assert values[keys.index("Find your next")] == expected_headlines[locale]
 
 
 def test_submissions_remain_private_until_approved(tmp_path, monkeypatch):

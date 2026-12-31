@@ -30,7 +30,12 @@ const formSuccess = $("#form-success");
 const reportDialog = $("#report-dialog");
 const reportForm = $("#report-form");
 const t = (value) => window.gatherI18n?.t(value) ?? value;
-const numberLocale = () => window.gatherI18n?.locale === "hi" ? "hi-IN" : undefined;
+const numberLocale = () => ({
+  hi: "hi-IN",
+  es: "es",
+  pt: "pt-BR",
+  ru: "ru",
+}[window.gatherI18n?.locale] || undefined);
 
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({

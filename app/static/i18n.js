@@ -324,7 +324,6 @@
     "✓ Reviewed by admin": "✓ एडमिन द्वारा समीक्षा की गई",
     "Explore the directory": "डायरेक्टरी देखें",
     "en, hi, es": "en, hi, es",
-    "0": "0",
     "The best chat group is more than a link. Start with a topic you care about, check whether the conversation matches your expectations, and join in a way that protects your privacy.": "अच्छा चैट ग्रुप सिर्फ एक लिंक नहीं होता। अपनी पसंद के विषय से शुरुआत करें, देखें कि बातचीत आपकी अपेक्षाओं के अनुरूप है या नहीं, और अपनी निजता सुरक्षित रखते हुए जुड़ें।",
     "Broad searches such as “chat group” return a lot of noise. Combine a subject with a useful detail: beginner programming, local hiking, exam study, a language you are learning, or a city you live in. Add a platform name if you already prefer Telegram, WhatsApp, Discord, or Signal. Search results and community directories can help you compare categories before opening an invite.": "“चैट ग्रुप” जैसी व्यापक खोजों में बहुत-से अप्रासंगिक नतीजे आते हैं। विषय के साथ कोई उपयोगी जानकारी जोड़ें: शुरुआती प्रोग्रामिंग, स्थानीय हाइकिंग, परीक्षा की तैयारी, सीखी जा रही भाषा या आपका शहर। यदि Telegram, WhatsApp, Discord या Signal पसंद है तो प्लेटफ़ॉर्म का नाम भी जोड़ें। आमंत्रण खोलने से पहले खोज परिणाम और समुदाय डायरेक्टरी श्रेणियों की तुलना करने में मदद कर सकते हैं।",
     " work for conversations where members participate.": " सदस्य बातचीत के लिए बेहतर हैं।",
@@ -590,11 +589,12 @@
   };
 
   const normalize = (value) => value.replace(/\s+/g, " ").trim();
-  const translations = new Map(
+  const hindiTranslations = new Map(
     Object.entries(hindi).map(([key, value]) => [normalize(key), value]),
   );
+  let translations = new Map();
   const localeStorageKey = "gather_ui_language";
-  const supported = new Set(["en", "hi"]);
+  const supported = new Set(["en", "hi", "es", "pt", "ru"]);
 
   function detectBrowserLanguage() {
     const candidates = navigator.languages?.length
@@ -621,10 +621,11 @@
   let locale = languagePreference && languagePreference !== "auto"
     ? languagePreference
     : detectBrowserLanguage();
+  if (locale === "hi") translations = hindiTranslations;
 
   function translate(value) {
     const text = normalize(String(value));
-    return locale === "hi" ? (translations.get(text) || text) : text;
+    return translations.get(text) || text;
   }
 
   function translateTextNode(node) {
@@ -632,7 +633,7 @@
     const key = normalize(original);
     if (!key || (node.parentElement?.closest("[data-i18n-preserve]"))) return;
     const result = translations.get(key);
-    if (!result || locale !== "hi") return;
+    if (!result) return;
     const leading = original.match(/^\s*/)?.[0] || "";
     const trailing = original.match(/\s*$/)?.[0] || "";
     node.nodeValue = `${leading}${result}${trailing}`;
@@ -644,7 +645,7 @@
         if (!element.hasAttribute(attribute)) continue;
         const original = element.getAttribute(attribute);
         const result = translations.get(normalize(original));
-        if (result && locale === "hi") element.setAttribute(attribute, result);
+        if (result) element.setAttribute(attribute, result);
       }
     }
   }
@@ -661,7 +662,7 @@
     if (!header) return;
     const control = document.createElement("label");
     control.className = "site-language-control";
-    control.innerHTML = `<span aria-hidden="true">文</span><select id="site-language-select" aria-label="${translations.get("Language selector") || "Language selector"}"><option value="auto">${translate("Automatic")}</option><option value="en">English</option><option value="hi">हिन्दी</option></select>`;
+    control.innerHTML = `<span aria-hidden="true">文</span><select id="site-language-select" aria-label="${translations.get("Language selector") || "Language selector"}"><option value="auto">${translate("Automatic")}</option><option value="en">English</option><option value="hi">हिन्दी</option><option value="es">Español</option><option value="pt">Português (Brasil)</option><option value="ru">Русский</option></select>`;
     const select = control.querySelector("select");
     select.value = languagePreference || "auto";
     select.addEventListener("change", () => {
@@ -679,7 +680,7 @@
     header.append(control);
   }
 
-  document.documentElement.lang = locale;
+  document.documentElement.lang = locale === "pt" ? "pt-BR" : locale;
   addLanguagePicker();
   translateTree();
   new MutationObserver((records) => {
@@ -692,5 +693,34 @@
     }
   }).observe(document.body, { childList: true, characterData: true, subtree: true });
 
-  window.gatherI18n = { locale, t: translate };
+  window.gatherI18n = {
+    get locale() { return locale; },
+    t: translate,
+  };
+
+  if (["es", "pt", "ru"].includes(locale)) {
+    fetch(`/static/locales/${locale}.json`, { credentials: "omit" })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`Translation file request failed (${response.status}).`);
+        }
+        return response.json();
+      })
+      .then((values) => {
+        const keys = Object.keys(hindi);
+        if (!Array.isArray(values) || values.length !== keys.length) {
+          throw new Error("Translation file does not match the source dictionary.");
+        }
+        translations = new Map(
+          keys.map((key, index) => [normalize(key), values[index]]),
+        );
+        translateTree();
+      })
+      .catch((error) => {
+        console.error(`Could not load the ${locale} translations.`, error);
+        locale = "en";
+        document.documentElement.lang = "en";
+        translations = new Map();
+      });
+  }
 })();
