@@ -63,7 +63,7 @@ function createListingCard(item) {
     : "";
   const detailUrl = `/listing/${encodeURIComponent(item.id)}`;
   return `
-    <article class="listing-card">
+    <article class="listing-card platform-${escapeHTML(item.platform)}">
       <div class="listing-card-top">
         <span class="platform-badge badge-${escapeHTML(item.platform)}"><img src="/static/platforms/${escapeHTML(item.platform)}.svg" alt="" aria-hidden="true"></span>
         ${previewImage}
@@ -92,8 +92,8 @@ function createListingCard(item) {
     </article>`;
 }
 
-function buildFilterButton(label, value, active, className, icon = "") {
-  return `<button class="${className}${active ? " active" : ""}" type="button" data-filter="${escapeHTML(value)}">${icon}${escapeHTML(t(label))}</button>`;
+function buildFilterButton(label, value, active, className, icon = "", platform = "") {
+  return `<button class="${className}${platform ? ` platform-chip-${escapeHTML(platform)}` : ""}${active ? " active" : ""}" type="button" data-filter="${escapeHTML(value)}">${icon}${escapeHTML(t(label))}</button>`;
 }
 
 function renderFilters() {
@@ -101,7 +101,7 @@ function renderFilters() {
   platformContainer.innerHTML = [
     buildFilterButton(t("All platforms"), "", !state.platform, "platform-chip"),
     ...Object.entries(state.meta.platforms).map(([key, label]) =>
-      buildFilterButton(label, key, state.platform === key, "platform-chip", platformBadge(key))),
+      buildFilterButton(label, key, state.platform === key, "platform-chip", platformBadge(key), key)),
   ].join("");
   const categoryContainer = $("#category-list");
   categoryContainer.innerHTML = [

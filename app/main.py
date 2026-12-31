@@ -404,7 +404,7 @@ def _platform_listing_card(item: dict[str, Any], platform: str) -> str:
     language = html.escape(item["language"].upper())
     platform_name = html.escape(PLATFORMS[platform])
     return (
-        '<article class="listing-card">'
+        f'<article class="listing-card platform-{platform}">'
         '<div class="listing-card-top">'
         f'<span class="platform-badge badge-{platform}">'
         f'<img src="/static/platforms/{platform}.svg" alt="" aria-hidden="true"></span>'

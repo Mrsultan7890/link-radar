@@ -76,6 +76,10 @@ def test_platform_pages_have_unique_seo_metadata_and_structured_data(
         for platform, content in main.PLATFORM_PAGE_CONTENT.items():
             response = client.get(f"/{platform}")
             assert response.status_code == 200
+            assert (
+                f'<body class="platform-theme platform-theme-{platform}" '
+                f'data-platform="{platform}">'
+            ) in response.text
             assert f"<title>{content['title']}</title>" in response.text
             assert f"<h1>{content['heading']}</h1>" in response.text
             assert (
@@ -171,6 +175,8 @@ def test_platform_pages_server_render_only_matching_approved_listings(
     assert "Discord-only server" not in telegram_page.text
     assert "Telegram <strong>community</strong>" not in telegram_page.text
     assert "Discord-only server" in discord_page.text
+    assert 'class="listing-card platform-telegram"' in telegram_page.text
+    assert 'class="listing-card platform-discord"' in discord_page.text
     assert "Telegram <strong>community</strong>" not in discord_page.text
     assert "href=\"/?platform=telegram#discover\"" in telegram_page.text
     structured = re.search(

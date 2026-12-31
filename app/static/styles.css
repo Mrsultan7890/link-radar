@@ -358,3 +358,122 @@ button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+body.platform-theme-whatsapp {
+  --platform-brand: #128c7e;
+  --platform-strong: #075e54;
+  --platform-tint: #e8f5ef;
+  --platform-border: #d4e8de;
+  background-color: #f1f5f2;
+  background-image: radial-gradient(rgba(18, 140, 126, .055) .7px, transparent .7px);
+  background-size: 13px 13px;
+}
+body.platform-theme-telegram {
+  --platform-brand: #229ed9;
+  --platform-strong: #168ac4;
+  --platform-tint: #e9f6fd;
+  --platform-border: #cde8f6;
+  background: #f5faff;
+}
+body.platform-theme-discord {
+  --platform-brand: #5865f2;
+  --platform-strong: #4752c4;
+  --platform-tint: #353844;
+  --platform-border: #454750;
+  background: #313338;
+  color: #f2f3f5;
+}
+body.platform-theme-signal {
+  --platform-brand: #3a76f0;
+  --platform-strong: #2c63d8;
+  --platform-tint: #edf3ff;
+  --platform-border: #d9e4fc;
+  background: #f7f9ff;
+}
+.platform-theme .site-header { border-color: var(--platform-border); }
+.platform-theme .platform-breadcrumb a,
+.platform-theme .platform-guide-link,
+.platform-theme .platform-related a,
+.platform-theme .platform-page-hero .eyebrow { color: var(--platform-brand); }
+.platform-theme .platform-page-hero {
+  border-color: var(--platform-border);
+  background: linear-gradient(125deg, var(--platform-tint), rgba(255,255,255,.94));
+}
+.platform-theme .platform-page-hero .platform-page-logo { box-shadow: 0 15px 35px color-mix(in srgb, var(--platform-brand) 22%, transparent); }
+.platform-theme .platform-page-count strong { color: var(--platform-strong); }
+.platform-theme .platform-page-about { border-color: var(--platform-border); }
+.platform-theme .platform-page-listings .section-heading { padding: 22px 24px; border-radius: 14px; background: var(--platform-tint); }
+.platform-theme .platform-page-listings .section-heading .eyebrow { color: var(--platform-brand); }
+.platform-theme .platform-more-link { background: var(--platform-brand); box-shadow: 0 6px 18px color-mix(in srgb, var(--platform-brand) 22%, transparent); }
+.platform-theme .platform-more-link:hover { background: var(--platform-strong); }
+.platform-theme .platform-empty { border-color: var(--platform-border); background: rgba(255,255,255,.76); }
+
+.listing-card.platform-whatsapp { --listing-accent: #128c7e; --listing-soft: #eaf6f0; border-radius: 18px 18px 18px 6px; }
+.listing-card.platform-telegram { --listing-accent: #229ed9; --listing-soft: #eaf6fc; border-radius: 14px; }
+.listing-card.platform-discord { --listing-accent: #5865f2; --listing-soft: #41434b; border-radius: 9px; }
+.listing-card.platform-signal { --listing-accent: #3a76f0; --listing-soft: #edf3ff; border-radius: 21px; }
+.listing-card[class*="platform-"] { border-top: 3px solid var(--listing-accent); }
+.listing-card[class*="platform-"] .listing-url { background: var(--listing-soft); }
+.listing-card[class*="platform-"] .listing-details { background: var(--listing-accent); box-shadow: 0 5px 14px color-mix(in srgb, var(--listing-accent) 20%, transparent); }
+.listing-card[class*="platform-"] .listing-details:hover { filter: brightness(.92); }
+.listing-card[class*="platform-"] .listing-title-link:hover { color: var(--listing-accent); }
+.listing-card[class*="platform-"] .verified-label:not(.unverified) { color: var(--listing-accent); }
+.listing-card.platform-discord { border-color: #454750; background: #2b2d31; color: #f2f3f5; }
+.listing-card.platform-discord .listing-platform,
+.listing-card.platform-discord .listing-title-link,
+.listing-card.platform-discord .listing-type { color: #f2f3f5; }
+.listing-card.platform-discord .listing-description,
+.listing-card.platform-discord .review-score,
+.listing-card.platform-discord .listing-popularity { color: #b5bac1; }
+.listing-card.platform-discord .listing-url { color: #c8cbd0; }
+.listing-card.platform-discord .listing-tag { background: #41434b; color: #c8cbd0; }
+.listing-card.platform-discord .listing-card-bottom { border-color: #454750; }
+.listing-card.platform-discord .verified-label:not(.unverified) { color: #a6adff; }
+
+.platform-card-telegram { border-color: #cfe9f7; background: linear-gradient(145deg, #fff, #f0f9fe); }
+.platform-card-telegram .art-pill { background: #e2f3fc; color: #168ac4; }
+.platform-card-telegram .art-stars,
+.platform-card-telegram .art-arrow { color: #229ed9; }
+.platform-card-whatsapp { border-radius: 16px 16px 16px 5px; border-color: #c9e8d8; background: #f4fbf7; }
+.platform-card-whatsapp .platform-badge { border-radius: 50%; }
+.platform-card-whatsapp small { color: #128c7e; }
+.platform-card-discord { border-color: #454750; background: #2b2d31; color: #f2f3f5; }
+.platform-card-discord small { color: #c5c8ce; }
+.platform-card-discord .platform-badge { border-radius: 8px; }
+.platform-card-signal { right: 0; top: 76px; border-color: #d8e4fc; border-radius: 15px 15px 15px 5px; background: #f4f7ff; }
+.platform-card-signal small { color: #3a76f0; }
+.platform-card-signal .platform-badge { border-radius: 50%; }
+
+.platform-chip-whatsapp:hover,
+.platform-chip-whatsapp.active { border-color: #128c7e; background: #128c7e; color: #fff; }
+.platform-chip-telegram:hover,
+.platform-chip-telegram.active { border-color: #229ed9; background: #229ed9; color: #fff; }
+.platform-chip-discord:hover,
+.platform-chip-discord.active { border-color: #5865f2; background: #5865f2; color: #fff; }
+.platform-chip-signal:hover,
+.platform-chip-signal.active { border-color: #3a76f0; background: #3a76f0; color: #fff; }
+.platform-chip.active .platform-mini { background: rgba(255,255,255,.2); }
+
+.platform-theme-discord .site-header,
+.platform-theme-discord .site-footer { border-color: #454750; }
+.platform-theme-discord .brand,
+.platform-theme-discord .platform-page-hero h1,
+.platform-theme-discord .platform-page-about h2,
+.platform-theme-discord .platform-page-listings h2,
+.platform-theme-discord .platform-related { color: #f2f3f5; }
+.platform-theme-discord .platform-page-hero { background: linear-gradient(125deg, #353844, #2b2d31); }
+.platform-theme-discord .platform-page-intro,
+.platform-theme-discord .platform-page-count,
+.platform-theme-discord .platform-page-about p:not(.eyebrow),
+.platform-theme-discord .section-subtitle,
+.platform-theme-discord .site-footer > p,
+.platform-theme-discord .footer-links { color: #b5bac1; }
+.platform-theme-discord .platform-page-listings .section-heading { background: #2b2d31; }
+.platform-theme-discord .platform-page-listings .section-heading h2 { color: #f2f3f5; }
+.platform-theme-discord .platform-related { border-color: #454750; }
+.platform-theme-discord .button-outline { border-color: #555862; color: #f2f3f5; }
+.platform-theme-discord .platform-breadcrumb { color: #b5bac1; }
+
+@media (max-width: 680px) {
+  .platform-card-signal { top: 39px; right: -3px; transform: rotate(5deg) scale(.9); transform-origin: top right; }
+}
