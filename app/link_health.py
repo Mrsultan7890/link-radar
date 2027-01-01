@@ -8,6 +8,7 @@ from app.links import LinkValidationError, check_link_reachability, validate_pla
 LINK_CHECK_INTERVAL = timedelta(hours=24)
 LINK_CHECK_BATCH_SIZE = 5
 LINK_CHECK_POLL_SECONDS = 60 * 60
+BROKEN_LINK_RETENTION = timedelta(days=30)
 logger = logging.getLogger(__name__)
 
 
@@ -45,6 +46,14 @@ async def link_health_worker(database_instance: Database = database) -> None:
                         "Automated link-health check failed for a listing (%s)",
                         type(exc).__name__,
                     )
+            removed = await database_instance.delete_stale_broken_listings(
+                broken_before=(
+                    datetime.now(timezone.utc) - BROKEN_LINK_RETENTION
+                ).isoformat(timespec="seconds"),
+                confirmed_after=checked_before,
+            )
+            if removed:
+                logger.info("Permanently removed %d long-broken listings", removed)
         except asyncio.CancelledError:
             raise
         except Exception as exc:

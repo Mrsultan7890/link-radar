@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS listings (
     link_health TEXT NOT NULL DEFAULT 'unknown'
         CHECK (link_health IN ('unknown', 'healthy', 'broken')),
     link_failure_count INTEGER NOT NULL DEFAULT 0 CHECK (link_failure_count >= 0),
-    link_health_notified_at TEXT
+    link_health_notified_at TEXT,
+    link_broken_since TEXT
 );
 CREATE INDEX IF NOT EXISTS listings_public_idx
     ON listings(status, is_adult, category, platform, submitted_at DESC);
@@ -169,6 +170,18 @@ class Database:
                 await db.execute(
                     "ALTER TABLE listings ADD COLUMN link_health_notified_at TEXT"
                 )
+            if "link_broken_since" not in listing_columns:
+                await db.execute(
+                    "ALTER TABLE listings ADD COLUMN link_broken_since TEXT"
+                )
+                await db.execute(
+                    """
+                    UPDATE listings
+                    SET link_broken_since = ?
+                    WHERE link_health = 'broken'
+                    """,
+                    (now_iso(),),
+                )
             report_columns = {
                 row["name"]
                 for row in await (await db.execute("PRAGMA table_info(listing_reports)")).fetchall()
@@ -269,12 +282,14 @@ class Database:
         platform: str | None = None,
         language: str | None = None,
         query: str | None = None,
-        sort: str = "curated",
+        sort: str = "popular",
         limit: int = 24,
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
         conditions = ["status = ?"]
         parameters: list[Any] = [status]
+        if status == "approved":
+            conditions.append("link_health != 'broken'")
         if not adult_allowed:
             conditions.append("is_adult = 0")
         if category:
@@ -327,7 +342,8 @@ class Database:
             rows = await (await db.execute(
                 """
                 SELECT DISTINCT language FROM listings
-                WHERE status = 'approved' AND (? OR is_adult = 0)
+                WHERE status = 'approved' AND link_health != 'broken'
+                  AND (? OR is_adult = 0)
                 ORDER BY language
                 """,
                 (int(adult_allowed),),
@@ -366,6 +382,7 @@ class Database:
                         """
                         SELECT id FROM listings
                         WHERE id = ? AND status = 'approved'
+                          AND link_health != 'broken'
                           AND (? OR is_adult = 0)
                         """,
                         (listing_id, int(adult_allowed)),
@@ -438,7 +455,7 @@ class Database:
                     row = await (await db.execute(
                         """
                         SELECT link_health, link_failure_count,
-                            link_health_notified_at
+                            link_health_notified_at, link_broken_since
                         FROM listings WHERE id = ? AND status = 'approved'
                         """,
                         (listing_id,),
@@ -449,6 +466,7 @@ class Database:
 
                     old_health = row["link_health"]
                     failures = int(row["link_failure_count"])
+                    broken_since = row["link_broken_since"]
                     if reachable:
                         health = "healthy"
                         failures = 0
@@ -462,20 +480,74 @@ class Database:
                     notified_at = row["link_health_notified_at"]
                     if health != "broken" or old_health != "broken":
                         notified_at = None
+                    if health != "broken":
+                        broken_since = None
+                    elif old_health != "broken" or broken_since is None:
+                        broken_since = checked_at
                     await db.execute(
                         """
                         UPDATE listings
                         SET link_checked_at = ?, link_health = ?,
-                            link_failure_count = ?, link_health_notified_at = ?
+                            link_failure_count = ?, link_health_notified_at = ?,
+                            link_broken_since = ?
                         WHERE id = ?
                         """,
-                        (checked_at, health, failures, notified_at, listing_id),
+                        (
+                            checked_at,
+                            health,
+                            failures,
+                            notified_at,
+                            broken_since,
+                            listing_id,
+                        ),
                     )
                     await db.commit()
                 except Exception:
                     await db.rollback()
                     raise
         return await self.get_listing(listing_id)
+
+    async def delete_stale_broken_listings(
+        self,
+        *,
+        broken_before: str,
+        confirmed_after: str,
+    ) -> int:
+        async with self._write_lock:
+            async with self.connect() as db:
+                try:
+                    await db.execute("BEGIN IMMEDIATE")
+                    rows = await (await db.execute(
+                        """
+                        SELECT id FROM listings
+                        WHERE status = 'approved'
+                          AND link_health = 'broken'
+                          AND link_broken_since IS NOT NULL
+                          AND link_broken_since <= ?
+                          AND link_failure_count >= 2
+                          AND link_checked_at >= ?
+                        """,
+                        (broken_before, confirmed_after),
+                    )).fetchall()
+                    listing_ids = [row["id"] for row in rows]
+                    for table in (
+                        "listing_reports",
+                        "audit_events",
+                        "listing_invite_opens",
+                    ):
+                        await db.executemany(
+                            f"DELETE FROM {table} WHERE listing_id = ?",
+                            ((listing_id,) for listing_id in listing_ids),
+                        )
+                    await db.executemany(
+                        "DELETE FROM listings WHERE id = ?",
+                        ((listing_id,) for listing_id in listing_ids),
+                    )
+                    await db.commit()
+                except Exception:
+                    await db.rollback()
+                    raise
+        return len(listing_ids)
 
     async def pending_link_health_notifications(
         self,

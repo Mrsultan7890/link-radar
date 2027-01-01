@@ -428,7 +428,7 @@ async def _platform_directory_page(platform: str, request: Request) -> Response:
         status="approved",
         adult_allowed=has_adult_access(request),
         platform=platform,
-        sort="curated",
+        sort="popular",
         limit=12,
     )
     canonical_path = f"/{platform}"
@@ -620,7 +620,7 @@ async def public_listings(
     platform: str | None = Query(default=None, max_length=16),
     language: str | None = Query(default=None, max_length=16),
     q: str | None = Query(default=None, max_length=80),
-    sort: Literal["curated", "newest", "popular"] = "curated",
+    sort: Literal["curated", "newest", "popular"] = "popular",
     limit: int = Query(default=24, ge=1, le=48),
     offset: int = Query(default=0, ge=0, le=100_000),
 ):
@@ -653,7 +653,11 @@ async def public_listings(
 @app.get("/api/listings/{listing_id}")
 async def public_listing(listing_id: str, request: Request):
     item = await database.get_listing(listing_id)
-    if not item or item["status"] != "approved":
+    if (
+        not item
+        or item["status"] != "approved"
+        or item["link_health"] == "broken"
+    ):
         raise HTTPException(status_code=404, detail="Listing not found.")
     if item["is_adult"] and not has_adult_access(request):
         raise HTTPException(status_code=404, detail="Listing not found.")

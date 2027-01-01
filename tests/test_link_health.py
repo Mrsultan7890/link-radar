@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -98,6 +99,80 @@ def test_health_requires_consecutive_definitive_failures_and_recovers(tmp_path):
         assert recovered["link_failure_count"] == 0
         assert recovered["link_health_notified_at"] is None
         assert await database.pending_link_health_notifications() == []
+
+    asyncio.run(run())
+
+
+def test_long_broken_listing_is_deleted_with_dependent_data(tmp_path):
+    async def run():
+        database, listing = await _approved_database(tmp_path / "directory.db")
+        listing_id = listing["id"]
+        broken_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        checked_at = broken_at.isoformat(timespec="seconds")
+        failure = {"reachable": False, "status_code": 404, "result": "http_error"}
+        await database.record_link_health_check(
+            listing_id, failure, checked_at=checked_at
+        )
+        broken = await database.record_link_health_check(
+            listing_id,
+            {"reachable": False, "status_code": 410, "result": "http_error"},
+            checked_at=checked_at,
+        )
+        assert broken["link_health"] == "broken"
+        assert broken["link_broken_since"] == checked_at
+
+        async with database.connect() as db:
+            await db.execute(
+                """
+                INSERT INTO listing_invite_opens (listing_id, opened_on, open_count)
+                VALUES (?, '2026-01-01', 3)
+                """,
+                (listing_id,),
+            )
+            await db.execute(
+                """
+                INSERT INTO listing_reports (id, listing_id, reason, created_at)
+                VALUES ('report-id', ?, 'broken', ?)
+                """,
+                (listing_id, checked_at),
+            )
+            await db.execute(
+                """
+                INSERT INTO audit_events (listing_id, action, details_json, created_at)
+                VALUES (?, 'reviewed', '{}', ?)
+                """,
+                (listing_id, checked_at),
+            )
+            await db.commit()
+
+        expires_at = broken_at + timedelta(days=30)
+        confirmed_after = expires_at - timedelta(days=1)
+        assert await database.delete_stale_broken_listings(
+            broken_before=expires_at.isoformat(timespec="seconds"),
+            confirmed_after=confirmed_after.isoformat(timespec="seconds"),
+        ) == 0
+
+        await database.record_link_health_check(
+            listing_id,
+            failure,
+            checked_at=expires_at.isoformat(timespec="seconds"),
+        )
+        assert await database.delete_stale_broken_listings(
+            broken_before=expires_at.isoformat(timespec="seconds"),
+            confirmed_after=confirmed_after.isoformat(timespec="seconds"),
+        ) == 1
+        assert await database.get_listing(listing_id) is None
+        async with database.connect() as db:
+            for table in (
+                "listing_reports",
+                "audit_events",
+                "listing_invite_opens",
+            ):
+                count = await (await db.execute(
+                    f"SELECT COUNT(*) FROM {table} WHERE listing_id = ?",
+                    (listing_id,),
+                )).fetchone()
+                assert count[0] == 0
 
     asyncio.run(run())
 

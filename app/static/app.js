@@ -9,7 +9,7 @@ const state = {
   category: "",
   language: "",
   query: "",
-  sort: "curated",
+  sort: "popular",
   offset: 0,
   limit: 12,
   total: 0,

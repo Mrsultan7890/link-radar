@@ -262,9 +262,74 @@ def test_invite_opens_are_counted_and_can_sort_by_recent_popularity(tmp_path, mo
         ).json() == {"invite_opens_7d": 1}
 
         popular = client.get("/api/listings?sort=popular").json()["items"]
+        default = client.get("/api/listings").json()["items"]
         assert [item["id"] for item in popular[:2]] == [first["id"], second["id"]]
         assert [item["invite_opens_7d"] for item in popular[:2]] == [2, 1]
+        assert [item["id"] for item in default[:2]] == [first["id"], second["id"]]
         assert client.get(f"/api/listings/{first['id']}").json()["invite_opens_7d"] == 2
+
+
+def test_confirmed_broken_links_are_hidden_and_recoverable(tmp_path, monkeypatch):
+    database = Database(str(tmp_path / "directory.db"))
+    monkeypatch.setattr(main, "database", database)
+    monkeypatch.setattr(main, "_submission_windows", {})
+
+    with TestClient(main.app) as client:
+        submitted = client.post("/api/submissions", json=_submission())
+        listing_id = submitted.json()["id"]
+        asyncio.run(
+            database.review_listing(
+                listing_id,
+                action="approve",
+                score=None,
+                score_note="",
+                is_verified=False,
+                checks={key: True for key in DEFAULT_CHECKS},
+                adult=False,
+                category="technology",
+            )
+        )
+
+        assert [item["id"] for item in client.get("/api/listings").json()["items"]] == [
+            listing_id
+        ]
+        asyncio.run(
+            database.record_link_health_check(
+                listing_id,
+                {"reachable": False, "status_code": 404, "result": "http_error"},
+                checked_at="2027-01-01T00:00:00+00:00",
+            )
+        )
+        assert [item["id"] for item in client.get("/api/listings").json()["items"]] == [
+            listing_id
+        ]
+
+        asyncio.run(
+            database.record_link_health_check(
+                listing_id,
+                {"reachable": False, "status_code": 410, "result": "http_error"},
+                checked_at="2027-01-02T00:00:00+00:00",
+            )
+        )
+        assert client.get("/api/listings").json()["items"] == []
+        assert client.get(f"/api/listings/{listing_id}").status_code == 404
+        assert client.post(
+            f"/api/listings/{listing_id}/invite-open"
+        ).status_code == 404
+        retained = asyncio.run(database.get_listing(listing_id))
+        assert retained["status"] == "approved"
+        assert retained["link_health"] == "broken"
+
+        asyncio.run(
+            database.record_link_health_check(
+                listing_id,
+                {"reachable": True, "status_code": 200, "result": "responded"},
+                checked_at="2027-01-03T00:00:00+00:00",
+            )
+        )
+        assert [item["id"] for item in client.get("/api/listings").json()["items"]] == [
+            listing_id
+        ]
 
 
 def test_adult_invite_opens_require_adult_confirmation(tmp_path, monkeypatch):
@@ -371,7 +436,8 @@ CREATE INDEX IF NOT EXISTS invite_opens_day_idx
         "    link_health TEXT NOT NULL DEFAULT 'unknown'\n"
         "        CHECK (link_health IN ('unknown', 'healthy', 'broken')),\n"
         "    link_failure_count INTEGER NOT NULL DEFAULT 0 CHECK (link_failure_count >= 0),\n"
-        "    link_health_notified_at TEXT\n",
+        "    link_health_notified_at TEXT,\n"
+        "    link_broken_since TEXT\n",
         "    telegram_notified_at TEXT\n",
     )
     with sqlite3.connect(database_path) as connection:
@@ -398,6 +464,7 @@ CREATE INDEX IF NOT EXISTS invite_opens_day_idx
         "link_health",
         "link_failure_count",
         "link_health_notified_at",
+        "link_broken_since",
     } <= columns
     assert "listing_invite_opens" in tables
 

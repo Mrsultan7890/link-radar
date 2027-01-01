@@ -16,7 +16,7 @@ omitted when metadata is absent, generic, expired, or hosted outside the
 platform's approved image domains.
 
 Listing cards show anonymous invite-open counts for the rolling seven-day
-period, with an option to sort by recent opens. Counts increment when a visitor
+period and default to the most-opened links. Counts increment when a visitor
 clicks Join on a listing detail page; they do not represent confirmed group
 memberships. Only per-listing daily aggregates are stored, without visitor IP
 addresses or raw click records.
@@ -25,10 +25,13 @@ Visitors can filter approved listings by language. An automated checker
 rechecks approved invite URLs daily using the same pinned-IP, no-redirect
 platform checks used by moderators. A listing is flagged for review only after
 two consecutive HTTP 404/410 responses; redirects, server errors, and network
-failures do not count as proof that an invite is broken. Flagged listings stay
-published until a moderator reviews them.
-When Telegram moderation is configured, confirmed failures are sent to the
-moderation chat for human review; the checker never removes a listing.
+failures do not count as proof that an invite is broken. Confirmed broken
+listings are hidden from public directory results but retained for review; a
+later successful check restores them. Listings that remain broken for 30 days
+are permanently deleted only if a recent recheck still confirms consecutive
+404/410 failures, along with their reports, audit records, and invite-open
+counts. When Telegram moderation is configured, the checker notifies the
+moderation chat.
 
 The interface language selector defaults to the browser's preferred language
 when it is supported. English, Hindi, Spanish, Brazilian Portuguese, and
