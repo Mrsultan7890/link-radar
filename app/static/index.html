@@ -114,6 +114,12 @@
           </select>
         </div>
       </div>
+      <nav class="period-filters" id="period-filters" aria-label="Filter listings by time">
+        <a class="period-filter active" href="/?sort=popular#discover" data-period="" data-sort="popular" aria-current="page">Popular</a>
+        <a class="period-filter" href="/?period=today#discover" data-period="today" data-sort="newest">New today</a>
+        <a class="period-filter" href="/?period=week#discover" data-period="week" data-sort="newest">This week</a>
+        <a class="period-filter" href="/?period=month#discover" data-period="month" data-sort="newest">This month</a>
+      </nav>
       <div class="topic-browser">
         <div class="topic-browser-heading"><strong>Browse by topic</strong><span id="topic-category-total">19 categories</span></div>
         <div class="category-list" id="category-list" aria-label="Browse by category"></div>
@@ -201,6 +207,7 @@
     </form>
   </dialog>
   <script data-cfasync="false" src="https://brijmohan.org/14/eec870765af28d653545278244a03e7b"></script>
+  <script src="/static/native-ad.js" defer></script>
   <script src="/static/app.js" defer></script>
 </body>
 </html>

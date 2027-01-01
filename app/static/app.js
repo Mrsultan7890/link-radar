@@ -1,15 +1,30 @@
-const requestedPlatform = new URLSearchParams(window.location.search).get("platform");
+const initialParams = new URLSearchParams(window.location.search);
+const requestedPlatform = initialParams.get("platform");
 const initialPlatform = ["telegram", "whatsapp", "discord", "signal"].includes(requestedPlatform)
   ? requestedPlatform
   : "";
+const requestedPeriod = initialParams.get("period");
+const initialPeriod = ["today", "week", "month"].includes(requestedPeriod)
+  ? requestedPeriod
+  : "";
+const requestedSort = initialParams.get("sort");
+const initialSort = initialPeriod
+  ? "newest"
+  : ["curated", "newest", "popular"].includes(requestedSort)
+    ? requestedSort
+    : "popular";
+const initialCategory = initialParams.get("category") || "";
+const initialLanguage = initialParams.get("language") || "";
+const initialQuery = (initialParams.get("q") || "").slice(0, 80);
 
 const state = {
   meta: null,
   platform: initialPlatform,
-  category: "",
-  language: "",
-  query: "",
-  sort: "popular",
+  category: initialCategory,
+  language: initialLanguage,
+  query: initialQuery,
+  sort: initialSort,
+  period: initialPeriod,
   offset: 0,
   limit: 12,
   total: 0,
@@ -19,6 +34,7 @@ const state = {
 
 const $ = (selector) => document.querySelector(selector);
 const grid = $("#listing-grid");
+const periodFilters = $("#period-filters");
 const count = $("#result-count");
 const emptyState = $("#empty-state");
 const loadMore = $("#load-more");
@@ -29,6 +45,8 @@ const formError = $("#form-error");
 const formSuccess = $("#form-success");
 const reportDialog = $("#report-dialog");
 const reportForm = $("#report-form");
+$("#sort-select").value = state.sort;
+$("#search-input").value = state.query;
 const t = (value) => window.gatherI18n?.t(value) ?? value;
 const ADSTERRA_NATIVE_AD_SRC = "https://brijmohan.org/21/0f66fc106451b8830806ffdb553be719";
 const ADSTERRA_NATIVE_AD_CONTAINER = "container-0f66fc106451b8830806ffdb553be719";
@@ -51,13 +69,14 @@ function platformBadge(platform) {
   return `<span class="platform-mini badge-${escapeHTML(platform)}"><img src="/static/platforms/${escapeHTML(platform)}.svg" alt="" aria-hidden="true"></span>`;
 }
 
-function placeNativeAd() {
+function placeNativeAd(append = false) {
   const cards = grid.querySelectorAll(".listing-card");
   if (cards.length < 6) return;
 
-  if (nativeAdAfterCard === null) {
+  if (!append || nativeAdAfterCard === null) {
     const maxPosition = Math.min(8, cards.length - 1);
-    nativeAdAfterCard = 4 + Math.floor(Math.random() * (maxPosition - 3));
+    nativeAdAfterCard = window.gatherNativeAdPlacement?.choose(cards.length)
+      ?? 4 + Math.floor(Math.random() * (maxPosition - 3));
   }
 
   if (!nativeAdSlot) {
@@ -153,6 +172,30 @@ function renderFilters() {
     ...Object.entries(state.meta.categories).map(([key, label]) =>
       buildFilterButton(label, key, state.category === key, `category-chip${key === "adult" ? " adult-chip" : ""}`)),
   ].join("");
+  updatePeriodFilters();
+}
+
+function updatePeriodFilters() {
+  for (const link of periodFilters.querySelectorAll("[data-period]")) {
+    const params = new URLSearchParams();
+    if (state.platform) params.set("platform", state.platform);
+    if (state.category) params.set("category", state.category);
+    if (state.language) params.set("language", state.language);
+    if (state.query) params.set("q", state.query);
+    if (link.dataset.period) {
+      params.set("period", link.dataset.period);
+      params.set("sort", "newest");
+    } else {
+      params.set("sort", link.dataset.sort);
+    }
+    link.href = `/?${params}#discover`;
+
+    const active = link.dataset.period === state.period
+      && (!link.dataset.period ? state.sort === link.dataset.sort : true);
+    link.classList.toggle("active", active);
+    if (active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
 }
 
 function onFilterClick(event) {
@@ -194,6 +237,7 @@ async function loadListings(append = false) {
   if (state.category === "adult") params.set("category", "adult");
   if (state.language) params.set("language", state.language);
   if (state.query) params.set("q", state.query);
+  if (state.period) params.set("period", state.period);
   try {
     const response = await fetch(`/api/listings?${params}`, { headers: { Accept: "application/json" } });
     const data = await response.json();
@@ -204,7 +248,7 @@ async function loadListings(append = false) {
     $("#directory-community-total").textContent = new Intl.NumberFormat(numberLocale()).format(data.total);
     if (append) grid.insertAdjacentHTML("beforeend", data.items.map(createListingCard).join(""));
     else grid.innerHTML = data.items.map(createListingCard).join("");
-    placeNativeAd();
+    placeNativeAd(append);
     count.textContent = data.total === 1
       ? `1 ${t("community")}`
       : `${new Intl.NumberFormat(numberLocale()).format(data.total)} ${t("communities")}`;
@@ -216,6 +260,13 @@ async function loadListings(append = false) {
     if (state.category) activeFilters.push(t(state.meta.categories[state.category]));
     if (state.language) activeFilters.push(state.language.toUpperCase());
     if (state.query) activeFilters.push(`"${state.query}"`);
+    if (state.period) {
+      activeFilters.push(t({
+        today: "New today",
+        week: "This week",
+        month: "This month",
+      }[state.period]));
+    }
     const activeFilterSummary = $("#active-filters");
     activeFilterSummary.textContent = activeFilters.length
       ? `${t("Filtered by:")} ${activeFilters.join(" · ")}`
@@ -251,6 +302,9 @@ async function loadMeta() {
   const response = await fetch("/api/meta");
   if (!response.ok) throw new Error("Could not load directory settings.");
   state.meta = await response.json();
+  if (state.category && !Object.hasOwn(state.meta.categories, state.category)) {
+    state.category = "";
+  }
   const platformTotal = Object.keys(state.meta.platforms).length;
   const topicTotal = Object.keys(state.meta.categories).length;
   $("#directory-platform-total").textContent = platformTotal;
@@ -284,24 +338,29 @@ async function loadLanguages() {
   }
   state.language = data.languages.includes(selected) ? selected : "";
   select.value = state.language;
+  updatePeriodFilters();
 }
 
 $("#search-form").addEventListener("submit", (event) => {
   event.preventDefault();
   state.query = $("#search-input").value.trim();
   state.offset = 0;
+  updatePeriodFilters();
   loadListings();
   $("#discover").scrollIntoView({ behavior: "smooth" });
 });
 
 $("#sort-select").addEventListener("change", () => {
   state.sort = $("#sort-select").value;
+  state.period = "";
+  updatePeriodFilters();
   state.offset = 0;
   loadListings();
 });
 
 $("#language-select").addEventListener("change", () => {
   state.language = $("#language-select").value;
+  updatePeriodFilters();
   state.offset = 0;
   loadListings();
 });

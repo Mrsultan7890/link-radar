@@ -21,7 +21,10 @@ clicks Join on a listing detail page; they do not represent confirmed group
 memberships. Only per-listing daily aggregates are stored, without visitor IP
 addresses or raw click records.
 
-Visitors can filter approved listings by language. An automated checker
+Visitors can browse popular listings or filter new ones to today, this week, or
+this month on the homepage and each platform directory. Calendar period
+boundaries use UTC; period results are sorted newest first. Approved listings
+can also be filtered by language. An automated checker
 rechecks approved invite URLs daily using the same pinned-IP, no-redirect
 platform checks used by moderators. A listing is flagged for review only after
 two consecutive HTTP 404/410 responses; redirects, server errors, and network

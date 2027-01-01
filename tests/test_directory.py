@@ -2,6 +2,7 @@ import asyncio
 import json
 import re
 import sqlite3
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -71,6 +72,11 @@ def test_favicon_and_localization_are_available_on_every_html_page():
             "pt": "Encontre sua próxima",
             "ru": "Найдите следующее",
         }
+        expected_new_today = {
+            "es": "Nuevos hoy",
+            "pt": "Novos hoje",
+            "ru": "Добавлены сегодня",
+        }
         for locale in ("es", "pt", "ru"):
             translations = client.get(f"/static/locales/{locale}.json")
             assert translations.status_code == 200
@@ -78,6 +84,7 @@ def test_favicon_and_localization_are_available_on_every_html_page():
             assert len(values) == expected_entries
             assert all(isinstance(value, str) and value for value in values)
             assert values[keys.index("Find your next")] == expected_headlines[locale]
+            assert values[keys.index("New today")] == expected_new_today[locale]
 
 
 def test_submissions_remain_private_until_approved(tmp_path, monkeypatch):
@@ -300,6 +307,85 @@ def test_invite_opens_are_counted_and_can_sort_by_recent_popularity(tmp_path, mo
         assert [item["invite_opens_7d"] for item in popular[:2]] == [2, 1]
         assert [item["id"] for item in default[:2]] == [first["id"], second["id"]]
         assert client.get(f"/api/listings/{first['id']}").json()["invite_opens_7d"] == 2
+
+
+def test_period_filters_apply_to_home_api_and_platform_pages(tmp_path, monkeypatch):
+    class FrozenDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 10, 14, 12, tzinfo=timezone.utc)
+
+    monkeypatch.setattr(main, "datetime", FrozenDateTime)
+    database = Database(str(tmp_path / "directory.db"))
+    monkeypatch.setattr(main, "database", database)
+    items = [
+        {
+            "id": f"00000000-0000-0000-0000-{index + 1:012d}",
+            "platform": "telegram",
+            "kind": "group",
+            "category": "technology",
+            "language": "en",
+            "url": f"https://t.me/period_filter_{index}",
+            "host": "t.me",
+            "title": f"Period filter {index}",
+            "description": "A recent community for testing time filters.",
+            "is_adult": False,
+        }
+        for index in range(4)
+    ]
+    timestamps = [
+        datetime(2026, 10, 14, 11, tzinfo=timezone.utc),
+        datetime(2026, 10, 13, 11, tzinfo=timezone.utc),
+        datetime(2026, 10, 11, 11, tzinfo=timezone.utc),
+        datetime(2026, 9, 30, 11, tzinfo=timezone.utc),
+    ]
+
+    async def create_listings():
+        await database.initialize()
+        for item in items:
+            await database.create_listing(item)
+            await database.review_listing(
+                item["id"],
+                action="approve",
+                score=None,
+                score_note="",
+                is_verified=False,
+                checks={key: True for key in DEFAULT_CHECKS},
+                adult=False,
+                category="technology",
+            )
+        async with database.connect() as db:
+            await db.executemany(
+                "UPDATE listings SET submitted_at = ? WHERE id = ?",
+                [
+                    (timestamp.isoformat(timespec="seconds"), item["id"])
+                    for item, timestamp in zip(items, timestamps, strict=True)
+                ],
+            )
+            await db.commit()
+
+    asyncio.run(create_listings())
+    with TestClient(main.app) as client:
+        today = client.get("/api/listings?period=today").json()["items"]
+        week = client.get("/api/listings?period=week").json()["items"]
+        month = client.get("/api/listings?period=month").json()["items"]
+        popular = client.get("/api/listings?sort=popular").json()["items"]
+        today_platform = client.get("/telegram?period=today")
+        home = client.get("/")
+
+    assert [item["id"] for item in today] == [items[0]["id"]]
+    assert [item["id"] for item in week] == [items[0]["id"], items[1]["id"]]
+    assert [item["id"] for item in month] == [
+        items[0]["id"],
+        items[1]["id"],
+        items[2]["id"],
+    ]
+    assert {item["id"] for item in popular} == {item["id"] for item in items}
+    assert "Period filter 0" in today_platform.text
+    assert "Period filter 1" not in today_platform.text
+    assert 'href="/telegram?period=month"' in today_platform.text
+    assert 'href="/?platform=telegram&period=today#discover"' in today_platform.text
+    assert 'id="period-filters"' in home.text
 
 
 def test_confirmed_broken_links_are_hidden_and_recoverable(tmp_path, monkeypatch):

@@ -8,6 +8,7 @@ import sqlite3
 import time
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit, urlunsplit
@@ -112,6 +113,7 @@ PLATFORM_PAGE_CONTENT = {
     },
 }
 EMAIL_PATTERN = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,24}$")
+ListingPeriod = Literal["today", "week", "month"]
 _submission_windows: dict[str, list[float]] = {}
 _rate_lock = asyncio.Lock()
 
@@ -343,23 +345,35 @@ async def home():
 
 
 @app.get("/telegram")
-async def telegram_directory_page(request: Request):
-    return await _platform_directory_page("telegram", request)
+async def telegram_directory_page(
+    request: Request,
+    period: ListingPeriod | None = None,
+):
+    return await _platform_directory_page("telegram", request, period)
 
 
 @app.get("/whatsapp")
-async def whatsapp_directory_page(request: Request):
-    return await _platform_directory_page("whatsapp", request)
+async def whatsapp_directory_page(
+    request: Request,
+    period: ListingPeriod | None = None,
+):
+    return await _platform_directory_page("whatsapp", request, period)
 
 
 @app.get("/discord")
-async def discord_directory_page(request: Request):
-    return await _platform_directory_page("discord", request)
+async def discord_directory_page(
+    request: Request,
+    period: ListingPeriod | None = None,
+):
+    return await _platform_directory_page("discord", request, period)
 
 
 @app.get("/signal")
-async def signal_directory_page(request: Request):
-    return await _platform_directory_page("signal", request)
+async def signal_directory_page(
+    request: Request,
+    period: ListingPeriod | None = None,
+):
+    return await _platform_directory_page("signal", request, period)
 
 
 @app.get("/listing/{listing_id}")
@@ -386,6 +400,43 @@ def _canonical_url(path: str) -> str:
     base = urlsplit(settings.public_base_url)
     origin = urlunsplit((base.scheme, base.netloc, "", "", "")).rstrip("/")
     return f"{origin}{path}"
+
+
+def _period_start(period: ListingPeriod | None) -> str | None:
+    if period is None:
+        return None
+    now = datetime.now(timezone.utc)
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    if period == "week":
+        start -= timedelta(days=start.weekday())
+    elif period == "month":
+        start = start.replace(day=1)
+    return start.isoformat(timespec="seconds")
+
+
+def _platform_period_filters(
+    platform: str,
+    active_period: ListingPeriod | None,
+) -> str:
+    options = (
+        (None, "Popular"),
+        ("today", "New today"),
+        ("week", "This week"),
+        ("month", "This month"),
+    )
+    links = []
+    for period, label in options:
+        href = f"/{platform}"
+        if period:
+            href += f"?period={period}"
+        active = period == active_period
+        class_name = "period-filter active" if active else "period-filter"
+        current = ' aria-current="page"' if active else ""
+        links.append(
+            f'<a class="{class_name}" href="{href}"{current}>'
+            f"{label}</a>"
+        )
+    return "".join(links)
 
 
 def _sponsored_smartlink_markup() -> str:
@@ -468,13 +519,18 @@ def _native_ad_markup() -> str:
     )
 
 
-async def _platform_directory_page(platform: str, request: Request) -> Response:
+async def _platform_directory_page(
+    platform: str,
+    request: Request,
+    period: ListingPeriod | None = None,
+) -> Response:
     content = PLATFORM_PAGE_CONTENT[platform]
     listings, total = await database.list_listings(
         status="approved",
         adult_allowed=has_adult_access(request),
         platform=platform,
-        sort="popular",
+        submitted_after=_period_start(period),
+        sort="newest" if period else "popular",
         limit=12,
     )
     canonical_path = f"/{platform}"
@@ -520,6 +576,11 @@ async def _platform_directory_page(platform: str, request: Request) -> Response:
         for slug, platform_name in PLATFORMS.items()
         if slug != platform
     )
+    period_filters = _platform_period_filters(platform, period)
+    more_listings_url = f"/?platform={platform}"
+    if period:
+        more_listings_url += f"&period={period}"
+    more_listings_url += "#discover"
     template = (STATIC_DIR / "platform.html").read_text(encoding="utf-8")
     replacements = {
         "{{CANONICAL_URL}}": html.escape(canonical_url, quote=True),
@@ -543,7 +604,8 @@ async def _platform_directory_page(platform: str, request: Request) -> Response:
         "{{LISTING_COUNT}}": f"{total:,}",
         "{{LISTING_CARDS}}": listing_cards,
         "{{PLATFORM_LINKS}}": platform_links,
-        "{{MORE_LISTINGS_URL}}": f"/?platform={platform}#discover",
+        "{{MORE_LISTINGS_URL}}": more_listings_url,
+        "{{PERIOD_FILTERS}}": period_filters,
         "{{STRUCTURED_DATA}}": structured_data,
     }
     template = re.sub(
@@ -676,6 +738,7 @@ async def public_listings(
     platform: str | None = Query(default=None, max_length=16),
     language: str | None = Query(default=None, max_length=16),
     q: str | None = Query(default=None, max_length=80),
+    period: ListingPeriod | None = None,
     sort: Literal["curated", "newest", "popular"] = "popular",
     limit: int = Query(default=24, ge=1, le=48),
     offset: int = Query(default=0, ge=0, le=100_000),
@@ -693,7 +756,8 @@ async def public_listings(
         platform=platform,
         language=language,
         query=q.strip() if q else None,
-        sort=sort,
+        submitted_after=_period_start(period),
+        sort="newest" if period else sort,
         limit=limit,
         offset=offset,
     )

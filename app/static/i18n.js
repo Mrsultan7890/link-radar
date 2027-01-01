@@ -586,6 +586,11 @@
     "Public Telegram communities often use a username link on the official": "सार्वजनिक Telegram समुदाय अक्सर आधिकारिक",
     "domain. Private communities use invite links that can expire or be revoked. A directory can check that a link follows a recognized format, but only Telegram can tell you whether an invite remains valid. Avoid domains that imitate Telegram or ask you to enter a login code outside the official app.": "डोमेन पर यूज़रनेम लिंक इस्तेमाल करते हैं। निजी समुदाय ऐसे आमंत्रण लिंक इस्तेमाल करते हैं जिनकी अवधि समाप्त हो सकती है या जिन्हें रद्द किया जा सकता है। डायरेक्टरी पहचाने हुए फ़ॉर्मेट की जाँच कर सकती है, लेकिन आमंत्रण वैध है या नहीं यह केवल Telegram बता सकता है। Telegram की नकल करने वाले डोमेन से बचें और आधिकारिक ऐप के बाहर लॉगिन कोड न डालें।",
     "Explore Gather": "Gather देखें",
+    "Filter listings by time": "समय के अनुसार लिस्टिंग फ़िल्टर करें",
+    "Popular": "लोकप्रिय",
+    "New today": "आज नए",
+    "This week": "इस सप्ताह",
+    "This month": "इस महीने",
   };
 
   const normalize = (value) => value.replace(/\s+/g, " ").trim();

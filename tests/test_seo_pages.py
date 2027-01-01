@@ -102,6 +102,9 @@ def test_platform_pages_have_unique_seo_metadata_and_structured_data(
                 f'<link rel="canonical" href="https://gather.example/{platform}">'
                 in response.text
             )
+            assert f'href="/{platform}?period=today"' in response.text
+            assert f'href="/{platform}?period=week"' in response.text
+            assert f'href="/{platform}?period=month"' in response.text
             assert f'href="/guides/{content["guide_slug"]}"' in response.text
             titles.add(content["title"])
             descriptions.add(content["description"])
@@ -162,6 +165,7 @@ def test_adsterra_native_and_smartlink_placements(tmp_path, monkeypatch):
         adult_guide = client.get("/guides/adult-video-links-safety")
         metadata = client.get("/api/meta").json()
         app_script = client.get("/static/app.js").text
+        native_placement_script = client.get("/static/native-ad.js").text
 
     smartlink = "https://asiaso.org/4/333c0ac1a5a451b354f8787da71e944a"
     native_banner = "https://brijmohan.org/21/0f66fc106451b8830806ffdb553be719"
@@ -173,6 +177,9 @@ def test_adsterra_native_and_smartlink_placements(tmp_path, monkeypatch):
     assert smartlink not in adult_guide.text
     assert metadata.get("ads") is None
     assert native_banner in app_script
+    assert "/static/native-ad.js" in home.text
+    assert "/static/native-ad.js" in platform_page.text
+    assert "sessionStorage" in native_placement_script
     native_position = platform_page.text.index(native_banner)
     cards_before_ad = platform_page.text[:native_position].count("</article>")
     assert 4 <= cards_before_ad <= 6

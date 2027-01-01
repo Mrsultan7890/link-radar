@@ -282,6 +282,7 @@ class Database:
         platform: str | None = None,
         language: str | None = None,
         query: str | None = None,
+        submitted_after: str | None = None,
         sort: str = "popular",
         limit: int = 24,
         offset: int = 0,
@@ -301,6 +302,9 @@ class Database:
         if language:
             conditions.append("language = ?")
             parameters.append(language)
+        if submitted_after:
+            conditions.append("submitted_at >= ?")
+            parameters.append(submitted_after)
         if query:
             conditions.append("(lower(title) LIKE ? ESCAPE '\\' OR lower(description) LIKE ? ESCAPE '\\')")
             escaped = query.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
