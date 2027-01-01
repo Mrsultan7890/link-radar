@@ -33,6 +33,7 @@ const t = (value) => window.gatherI18n?.t(value) ?? value;
 const ADSTERRA_NATIVE_AD_SRC = "https://brijmohan.org/21/0f66fc106451b8830806ffdb553be719";
 const ADSTERRA_NATIVE_AD_CONTAINER = "container-0f66fc106451b8830806ffdb553be719";
 let nativeAdSlot = null;
+let nativeAdAfterCard = null;
 const numberLocale = () => ({
   hi: "hi-IN",
   es: "es",
@@ -54,6 +55,11 @@ function placeNativeAd() {
   const cards = grid.querySelectorAll(".listing-card");
   if (cards.length < 6) return;
 
+  if (nativeAdAfterCard === null) {
+    const maxPosition = Math.min(8, cards.length - 1);
+    nativeAdAfterCard = 4 + Math.floor(Math.random() * (maxPosition - 3));
+  }
+
   if (!nativeAdSlot) {
     nativeAdSlot = document.createElement("aside");
     nativeAdSlot.className = "native-ad-slot";
@@ -65,7 +71,7 @@ function placeNativeAd() {
     nativeAdSlot.append(label, container);
   }
 
-  cards[5].after(nativeAdSlot);
+  cards[Math.min(nativeAdAfterCard, cards.length - 1) - 1].after(nativeAdSlot);
   if (nativeAdSlot.dataset.loaderAdded) return;
 
   const script = document.createElement("script");

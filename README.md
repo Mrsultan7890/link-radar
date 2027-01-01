@@ -176,8 +176,9 @@ Adsterra's Social Bar loads on directory, platform, and listing detail pages.
 The Popunder script is injected only after a visitor clicks Join and is limited
 to once per four hours per browser using `localStorage`.
 
-The supplied Adsterra native banner appears after the sixth listing on the
-homepage and platform directories, with a Sponsored label. The Smartlink is a
+The supplied Adsterra native banner appears once at a random break after the
+fourth through eighth listing on the homepage and platform directories; it
+never replaces a listing and has a Sponsored label. The Smartlink is a
 separate, clearly labeled offer at the end of non-adult guide pages and opens
 only after a visitor clicks it. It is not shown on adult-safety guides and is
 never attached to a community's Join link or opened automatically.

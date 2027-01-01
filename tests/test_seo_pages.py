@@ -167,7 +167,9 @@ def test_adsterra_native_and_smartlink_placements(tmp_path, monkeypatch):
     assert metadata.get("ads") is None
     assert native_banner in app_script
     native_position = platform_page.text.index(native_banner)
-    assert platform_page.text[:native_position].count("</article>") == 6
+    cards_before_ad = platform_page.text[:native_position].count("</article>")
+    assert 4 <= cards_before_ad <= 6
+    assert platform_page.text.count('class="listing-card platform-telegram"') == 7
     assert "container-0f66fc106451b8830806ffdb553be719" in platform_page.text
 
 

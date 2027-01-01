@@ -2,6 +2,7 @@ import asyncio
 import html
 import json
 import logging
+import random
 import re
 import sqlite3
 import time
@@ -475,7 +476,8 @@ async def _platform_directory_page(platform: str, request: Request) -> Response:
         _platform_listing_card(item, platform) for item in listings
     ]
     if len(listing_card_markup) >= 6:
-        listing_card_markup.insert(6, _native_ad_markup())
+        cards_before_ad = random.randint(4, min(8, len(listing_card_markup) - 1))
+        listing_card_markup.insert(cards_before_ad, _native_ad_markup())
     listing_cards = "".join(listing_card_markup)
     if not listings:
         listing_cards = (
