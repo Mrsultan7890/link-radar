@@ -82,6 +82,15 @@ function renderListing(item, meta) {
   const linkWarning = item.link_health === "broken"
     ? `<p class="link-health-warning detail-link-warning">${escapeHTML(t("This invite may be unavailable; it is flagged for review."))}</p>`
     : "";
+  const smartlinkUrl = container.dataset.smartlinkUrl;
+  const sponsoredOffer = !item.is_adult && smartlinkUrl
+    ? `<aside class="detail-sponsored-offer" aria-label="${escapeHTML(t("Advertisement"))}">
+        <span>${escapeHTML(t("SPONSORED"))}</span>
+        <a class="button button-outline" href="${escapeHTML(smartlinkUrl)}" target="_blank" rel="sponsored nofollow noopener noreferrer">
+          ${escapeHTML(t("View sponsored offer"))} <span aria-hidden="true">↗</span>
+        </a>
+      </aside>`
+    : "";
 
   document.title = `${item.title} | Gather`;
   document.querySelector('meta[property="og:title"]').content = `${item.title} | Gather`;
@@ -119,6 +128,7 @@ function renderListing(item, meta) {
           <a class="button button-primary detail-join" href="${escapeHTML(item.url)}" data-listing-id="${escapeHTML(item.id)}" target="_blank" rel="noopener noreferrer nofollow">
             ${escapeHTML(t("Join on {platform}").replace("{platform}", platform))} <span aria-hidden="true">↗</span>
           </a>
+          ${sponsoredOffer}
           <p>${escapeHTML(t("Gather will open the community on {platform}. Its owners set the rules and membership.").replace("{platform}", platform))}</p>
         </div>
       </div>

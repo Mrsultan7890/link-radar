@@ -413,6 +413,10 @@ def _html_page(
         "{{SOCIAL_IMAGE_URL}}",
         html.escape(_canonical_url("/static/share-card.png"), quote=True),
     )
+    content = content.replace(
+        "{{SMARTLINK_URL}}",
+        html.escape(ADSTERRA_SMARTLINK_URL, quote=True),
+    )
     if sponsored_smartlink:
         content = content.replace(
             "</main>",

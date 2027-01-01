@@ -105,6 +105,10 @@ def test_listing_detail_page_uses_detail_template_and_rejects_invalid_ids():
     assert page.status_code == 200
     assert f'href="{main._canonical_url(f"/listing/{listing_id}")}"' in page.text
     assert "/static/listing.js" in page.text
+    assert (
+        f'data-smartlink-url="{main.ADSTERRA_SMARTLINK_URL}"'
+        in page.text
+    )
     assert invalid.status_code == 404
 
 

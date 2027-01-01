@@ -216,6 +216,9 @@ button { cursor: pointer; }
 .detail-review li::before { content: "✓"; margin-right: 7px; color: var(--green); font-weight: 800; }
 .detail-actions { display: grid; justify-items: start; gap: 9px; margin-top: 27px; padding-top: 24px; border-top: 1px solid #eff0ec; }
 .detail-join { min-width: 230px; text-decoration: none; }
+.detail-sponsored-offer { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border: 1px solid #e8e8e1; border-radius: 10px; background: #fbfaf7; }
+.detail-sponsored-offer > span { color: #89918b; font-size: 8px; font-weight: 700; letter-spacing: .8px; }
+.detail-sponsored-offer .button { min-height: 38px; padding: 8px 12px; color: var(--green); font-size: 11px; }
 .detail-actions p { margin: 0; color: #939b94; font-size: 10px; line-height: 1.6; }
 .detail-link-warning { padding: 10px 12px; border-radius: 7px; background: #fbf2ef; }
 .detail-error { padding: 68px 24px; border: 1px solid #e6e9e3; border-radius: 17px; background: white; text-align: center; }

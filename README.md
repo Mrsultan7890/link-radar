@@ -183,9 +183,10 @@ to once per four hours per browser using `localStorage`.
 The supplied Adsterra native banner appears once at a random break after the
 fourth through eighth listing on the homepage and platform directories; it
 never replaces a listing and has a Sponsored label. The Smartlink is a
-separate, clearly labeled offer at the end of non-adult guide pages and opens
-only after a visitor clicks it. It is not shown on adult-safety guides and is
-never attached to a community's Join link or opened automatically.
+separate, clearly labeled offer beside Join on non-adult community detail
+pages and at the end of non-adult guide pages. It opens only after a visitor
+clicks it; the community's Join link always opens its real invite. The
+Smartlink is not shown for adult communities or on adult-safety guides.
 
 Ad providers may use cookies or similar technologies under their own privacy
 policies. Check ad-category and consent requirements for the regions where the
