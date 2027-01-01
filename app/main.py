@@ -47,6 +47,11 @@ logging.basicConfig(level=logging.INFO)
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).parent / "static"
+ADSTERRA_NATIVE_AD_SRC = (
+    "https://brijmohan.org/21/0f66fc106451b8830806ffdb553be719"
+)
+ADSTERRA_NATIVE_AD_CONTAINER = "container-0f66fc106451b8830806ffdb553be719"
+ADSTERRA_SMARTLINK_URL = "https://asiaso.org/4/333c0ac1a5a451b354f8787da71e944a"
 GOOGLE_VERIFICATION_FILE = (
     Path(__file__).resolve().parent.parent / "googlec2c76dcefaf4640e.html"
 )
@@ -382,11 +387,33 @@ def _canonical_url(path: str) -> str:
     return f"{origin}{path}"
 
 
-def _html_page(path: Path, canonical_path: str) -> Response:
+def _sponsored_smartlink_markup() -> str:
+    return (
+        '<aside class="sponsor-offer" aria-label="Advertisement">'
+        "<p>SPONSORED</p>"
+        f'<a href="{ADSTERRA_SMARTLINK_URL}" target="_blank" '
+        'rel="sponsored nofollow noopener noreferrer">'
+        'View sponsored offer <span aria-hidden="true">↗</span></a>'
+        "</aside>"
+    )
+
+
+def _html_page(
+    path: Path,
+    canonical_path: str,
+    *,
+    sponsored_smartlink: bool = False,
+) -> Response:
     content = path.read_text(encoding="utf-8").replace(
         "{{CANONICAL_URL}}",
         html.escape(_canonical_url(canonical_path), quote=True),
     )
+    if sponsored_smartlink:
+        content = content.replace(
+            "</main>",
+            f"{_sponsored_smartlink_markup()}</main>",
+            1,
+        )
     content = content.replace(
         "</head>",
         '  <script src="/static/i18n.js" defer></script>\n</head>',
@@ -422,6 +449,16 @@ def _platform_listing_card(item: dict[str, Any], platform: str) -> str:
     )
 
 
+def _native_ad_markup() -> str:
+    return (
+        '<aside class="native-ad-slot" aria-label="Advertisement">'
+        "<span>SPONSORED</span>"
+        f'<script async fetchpriority="high" data-cfasync="false" src="{ADSTERRA_NATIVE_AD_SRC}"></script>'
+        f'<div id="{ADSTERRA_NATIVE_AD_CONTAINER}"></div>'
+        "</aside>"
+    )
+
+
 async def _platform_directory_page(platform: str, request: Request) -> Response:
     content = PLATFORM_PAGE_CONTENT[platform]
     listings, total = await database.list_listings(
@@ -434,9 +471,12 @@ async def _platform_directory_page(platform: str, request: Request) -> Response:
     canonical_path = f"/{platform}"
     canonical_url = _canonical_url(canonical_path)
     name = PLATFORMS[platform]
-    listing_cards = "".join(
+    listing_card_markup = [
         _platform_listing_card(item, platform) for item in listings
-    )
+    ]
+    if len(listing_card_markup) >= 6:
+        listing_card_markup.insert(6, _native_ad_markup())
+    listing_cards = "".join(listing_card_markup)
     if not listings:
         listing_cards = (
             '<p class="platform-empty">No public communities are listed here yet. '
@@ -529,7 +569,14 @@ async def guidelines_page():
 async def seo_guide(slug: str):
     if slug not in GUIDE_SLUGS:
         raise HTTPException(status_code=404, detail="Page not found.")
-    return _html_page(GUIDE_DIR / f"{slug}.html", f"/guides/{slug}")
+    return _html_page(
+        GUIDE_DIR / f"{slug}.html",
+        f"/guides/{slug}",
+        sponsored_smartlink=slug not in {
+            "adult-video-links-safety",
+            "find-18-plus-channels-safely",
+        },
+    )
 
 
 @app.get("/sitemap.xml", include_in_schema=False)
@@ -579,11 +626,6 @@ async def metadata():
         "contact_email": settings.public_contact_email
         if EMAIL_PATTERN.fullmatch(settings.public_contact_email)
         else "",
-        "ads": {
-            "enabled": settings.ads_enabled,
-            "client_id": settings.adsense_client_id,
-            "directory_slot": settings.adsense_slot_directory,
-        },
     }
 
 

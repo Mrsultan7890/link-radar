@@ -1,6 +1,7 @@
 import asyncio
 import json
 import re
+import uuid
 import xml.etree.ElementTree as ET
 
 from fastapi.testclient import TestClient
@@ -111,6 +112,63 @@ def test_platform_pages_have_unique_seo_metadata_and_structured_data(
     assert len(descriptions) == len(main.PLATFORM_PAGE_CONTENT)
     for platform in main.PLATFORM_PAGE_CONTENT:
         assert f'href="/{platform}"' in home.text
+
+
+def test_adsterra_native_and_smartlink_placements(tmp_path, monkeypatch):
+    database = Database(str(tmp_path / "directory.db"))
+    monkeypatch.setattr(main, "database", database)
+
+    async def create_listings():
+        await database.initialize()
+        for index in range(7):
+            listing_id = str(uuid.uuid4())
+            await database.create_listing(
+                {
+                    "id": listing_id,
+                    "platform": "telegram",
+                    "kind": "group",
+                    "category": "technology",
+                    "language": "en",
+                    "url": f"https://t.me/native_test_{index}",
+                    "host": "t.me",
+                    "title": f"Native placement test {index}",
+                    "description": "A technology community for this placement test.",
+                    "is_adult": False,
+                }
+            )
+            await database.review_listing(
+                listing_id,
+                action="approve",
+                score=None,
+                score_note="",
+                is_verified=False,
+                checks={key: True for key in DEFAULT_CHECKS},
+                adult=False,
+                category="technology",
+            )
+
+    asyncio.run(create_listings())
+    with TestClient(main.app) as client:
+        home = client.get("/")
+        platform_page = client.get("/telegram")
+        guide = client.get("/guides/find-chat-groups")
+        adult_guide = client.get("/guides/adult-video-links-safety")
+        metadata = client.get("/api/meta").json()
+        app_script = client.get("/static/app.js").text
+
+    smartlink = "https://asiaso.org/4/333c0ac1a5a451b354f8787da71e944a"
+    native_banner = "https://brijmohan.org/21/0f66fc106451b8830806ffdb553be719"
+    assert (
+        f'href="{smartlink}" target="_blank" '
+        'rel="sponsored nofollow noopener noreferrer"'
+    ) in guide.text
+    assert smartlink not in home.text
+    assert smartlink not in adult_guide.text
+    assert metadata.get("ads") is None
+    assert native_banner in app_script
+    native_position = platform_page.text.index(native_banner)
+    assert platform_page.text[:native_position].count("</article>") == 6
+    assert "container-0f66fc106451b8830806ffdb553be719" in platform_page.text
 
 
 def test_platform_pages_server_render_only_matching_approved_listings(

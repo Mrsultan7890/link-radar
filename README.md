@@ -172,21 +172,19 @@ check time, and link check response bytes for a small server.
 
 ## Ads
 
-Ad code is not loaded unless both `ADSENSE_CLIENT_ID` and
-`ADSENSE_SLOT_DIRECTORY` are configured. Use only publisher values issued to
-the site after ad-network approval. When configured, the directory shows a
-clearly labeled sponsored placement. Ads are optional and do not guarantee
-revenue; the provider may use its own cookies and privacy policy.
+Adsterra's Social Bar loads on directory, platform, and listing detail pages.
+The Popunder script is injected only after a visitor clicks Join and is limited
+to once per four hours per browser using `localStorage`.
 
-The Adsterra Popunder is separate from AdSense. Its script is not
-loaded on page load; it is injected only after a visitor clicks Join on a
-listing detail page, and no more than once per 12 hours per browser using
-`localStorage`. Adult listings remain behind the existing age confirmation;
-the Popunder is not separately targeted by listing category.
+The supplied Adsterra native banner appears after the sixth listing on the
+homepage and platform directories, with a Sponsored label. The Smartlink is a
+separate, clearly labeled offer at the end of non-adult guide pages and opens
+only after a visitor clicks it. It is not shown on adult-safety guides and is
+never attached to a community's Join link or opened automatically.
 
-The Adsterra Social Bar is also separate from AdSense and loads on the
-directory and listing detail pages. It is not separately targeted by listing
-category.
+Ad providers may use cookies or similar technologies under their own privacy
+policies. Check ad-category and consent requirements for the regions where the
+site is available; the directory age prompt is not an advertising-consent tool.
 
 ## Tests
 

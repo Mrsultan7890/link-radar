@@ -228,8 +228,11 @@ button { cursor: pointer; }
 .empty-state p { margin: 0 0 18px; font-size: 12px; }
 .button-more { display: flex; margin: 25px auto 0; border: 1px solid #dfe4dd; background: white; color: #526159; }
 .button-more:hover { border-color: var(--green); color: var(--green); }
-.ad-slot { margin: 34px auto 0; max-width: 970px; min-height: 90px; border: 1px dashed #e1e5df; border-radius: 8px; background: #fbfcfa; text-align: center; color: #9aa19b; font-size: 8px; letter-spacing: .8px; padding: 5px; }
-.ad-slot span { display: block; text-align: right; }
+.native-ad-slot { grid-column: 1 / -1; min-width: 0; min-height: 100px; padding: 10px 14px; border: 1px dashed #dfe4dd; border-radius: 12px; background: #fff; color: #737e76; }
+.native-ad-slot > span { display: block; margin-bottom: 7px; text-align: right; font-size: 8px; font-weight: 700; letter-spacing: .8px; }
+.sponsor-offer { width: min(1200px, calc(100% - 64px)); margin: 0 auto 38px; padding: 15px 19px; display: flex; align-items: center; justify-content: space-between; gap: 18px; border: 1px solid #e5e7e1; border-radius: 10px; background: rgba(255,255,255,.58); }
+.sponsor-offer p { margin: 0; color: #89918b; font-size: 9px; font-weight: 700; letter-spacing: .9px; }
+.sponsor-offer a { color: var(--green); font-size: 12px; font-weight: 700; }
 .submit-banner { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 30px; width: min(1200px, calc(100% - 64px)); margin: 62px auto; padding: 38px 45px; border-radius: 17px; background: var(--green); color: white; }
 .submit-banner .eyebrow { color: #cae3ca; margin-bottom: 10px; }
 .submit-banner h2 { font-size: 28px; letter-spacing: -.9px; }

@@ -623,17 +623,40 @@
     : detectBrowserLanguage();
   if (locale === "hi") translations = hindiTranslations;
 
+  const localeOverrides = {
+    hi: {
+      "View sponsored offer": "प्रायोजित ऑफ़र देखें",
+      "Adsterra ads may load on directory and platform pages. Its Social Bar and native banner may contact Adsterra when a page loads. The Popunder script is requested after a visitor clicks Join, and the sponsored Smartlink opens only when selected. Adsterra may use cookies or similar technologies under its own privacy policy. Sponsored placements are labeled.":
+        "डायरेक्टरी और प्लेटफ़ॉर्म पेजों पर Adsterra विज्ञापन लोड हो सकते हैं। इसका Social Bar और native banner पेज लोड होने पर Adsterra से संपर्क कर सकते हैं। Popunder स्क्रिप्ट विज़िटर के Join पर क्लिक करने के बाद मांगी जाती है, और प्रायोजित Smartlink केवल क्लिक करने पर खुलता है। Adsterra अपनी गोपनीयता नीति के अनुसार कुकी या इसी तरह की तकनीक इस्तेमाल कर सकता है। प्रायोजित विज्ञापनों पर स्पष्ट लेबल होता है।",
+    },
+    es: {
+      "View sponsored offer": "Ver oferta patrocinada",
+      "Adsterra ads may load on directory and platform pages. Its Social Bar and native banner may contact Adsterra when a page loads. The Popunder script is requested after a visitor clicks Join, and the sponsored Smartlink opens only when selected. Adsterra may use cookies or similar technologies under its own privacy policy. Sponsored placements are labeled.":
+        "Los anuncios de Adsterra pueden cargarse en las páginas del directorio y de las plataformas. Su Social Bar y su banner nativo pueden contactar con Adsterra al cargar la página. El script Popunder se solicita después de que el visitante hace clic en Join, y el Smartlink patrocinado solo se abre cuando se selecciona. Adsterra puede utilizar cookies o tecnologías similares según su propia política de privacidad. Los anuncios patrocinados están etiquetados.",
+    },
+    pt: {
+      "View sponsored offer": "Ver oferta patrocinada",
+      "Adsterra ads may load on directory and platform pages. Its Social Bar and native banner may contact Adsterra when a page loads. The Popunder script is requested after a visitor clicks Join, and the sponsored Smartlink opens only when selected. Adsterra may use cookies or similar technologies under its own privacy policy. Sponsored placements are labeled.":
+        "Anúncios da Adsterra podem ser carregados nas páginas do diretório e das plataformas. O Social Bar e o banner nativo podem contatar a Adsterra quando a página é carregada. O script Popunder é solicitado depois que o visitante clica em Join, e o Smartlink patrocinado só abre quando selecionado. A Adsterra pode usar cookies ou tecnologias semelhantes conforme sua própria política de privacidade. Os anúncios patrocinados são identificados.",
+    },
+    ru: {
+      "View sponsored offer": "Посмотреть спонсорское предложение",
+      "Adsterra ads may load on directory and platform pages. Its Social Bar and native banner may contact Adsterra when a page loads. The Popunder script is requested after a visitor clicks Join, and the sponsored Smartlink opens only when selected. Adsterra may use cookies or similar technologies under its own privacy policy. Sponsored placements are labeled.":
+        "Реклама Adsterra может загружаться на страницах каталога и платформ. Social Bar и нативный баннер могут связываться с Adsterra при загрузке страницы. Скрипт Popunder запрашивается после нажатия Join, а спонсорская Smartlink открывается только по выбору посетителя. Adsterra может использовать файлы cookie и другие подобные технологии в соответствии со своей политикой конфиденциальности. Реклама помечена как спонсорская.",
+    },
+  };
+
   function translate(value) {
     const text = normalize(String(value));
-    return translations.get(text) || text;
+    return localeOverrides[locale]?.[text] || translations.get(text) || text;
   }
 
   function translateTextNode(node) {
     const original = node.nodeValue;
     const key = normalize(original);
     if (!key || (node.parentElement?.closest("[data-i18n-preserve]"))) return;
-    const result = translations.get(key);
-    if (!result) return;
+    const result = translate(key);
+    if (result === key) return;
     const leading = original.match(/^\s*/)?.[0] || "";
     const trailing = original.match(/\s*$/)?.[0] || "";
     node.nodeValue = `${leading}${result}${trailing}`;
@@ -644,8 +667,8 @@
       for (const attribute of ["placeholder", "aria-label", "title", "content"]) {
         if (!element.hasAttribute(attribute)) continue;
         const original = element.getAttribute(attribute);
-        const result = translations.get(normalize(original));
-        if (result) element.setAttribute(attribute, result);
+        const result = translate(original);
+        if (result !== normalize(original)) element.setAttribute(attribute, result);
       }
     }
   }

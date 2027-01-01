@@ -24,8 +24,6 @@ class Settings(BaseSettings):
     telegram_admin_ids: str = ""
     public_base_url: str = "http://127.0.0.1:8080"
     public_contact_email: str = ""
-    adsense_client_id: str = ""
-    adsense_slot_directory: str = ""
     request_body_max_bytes: int = 16_384
 
     @model_validator(mode="after")
@@ -60,14 +58,6 @@ class Settings(BaseSettings):
                 "Telegram review requires TELEGRAM_BOT_TOKEN, "
                 "TELEGRAM_REVIEW_CHAT_ID, and TELEGRAM_ADMIN_IDS"
             )
-        if self.adsense_client_id and not re.fullmatch(r"ca-pub-\d{8,24}", self.adsense_client_id):
-            raise ValueError("ADSENSE_CLIENT_ID must be a Google publisher ID.")
-        if bool(self.adsense_client_id) != bool(self.adsense_slot_directory):
-            raise ValueError(
-                "ADSENSE_CLIENT_ID and ADSENSE_SLOT_DIRECTORY must be configured together."
-            )
-        if self.adsense_slot_directory and not self.adsense_slot_directory.isdigit():
-            raise ValueError("ADSENSE_SLOT_DIRECTORY must contain digits only.")
         Path(self.database_path).expanduser().resolve().parent.mkdir(
             parents=True,
             exist_ok=True,
@@ -89,10 +79,6 @@ class Settings(BaseSettings):
     @property
     def telegram_review_enabled(self) -> bool:
         return self.telegram_enabled and bool(self.telegram_admin_id_set)
-
-    @property
-    def ads_enabled(self) -> bool:
-        return bool(self.adsense_client_id and self.adsense_slot_directory)
 
 
 settings = Settings()

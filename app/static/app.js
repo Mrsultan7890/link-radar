@@ -30,6 +30,9 @@ const formSuccess = $("#form-success");
 const reportDialog = $("#report-dialog");
 const reportForm = $("#report-form");
 const t = (value) => window.gatherI18n?.t(value) ?? value;
+const ADSTERRA_NATIVE_AD_SRC = "https://brijmohan.org/21/0f66fc106451b8830806ffdb553be719";
+const ADSTERRA_NATIVE_AD_CONTAINER = "container-0f66fc106451b8830806ffdb553be719";
+let nativeAdSlot = null;
 const numberLocale = () => ({
   hi: "hi-IN",
   es: "es",
@@ -45,6 +48,36 @@ function escapeHTML(value) {
 
 function platformBadge(platform) {
   return `<span class="platform-mini badge-${escapeHTML(platform)}"><img src="/static/platforms/${escapeHTML(platform)}.svg" alt="" aria-hidden="true"></span>`;
+}
+
+function placeNativeAd() {
+  const cards = grid.querySelectorAll(".listing-card");
+  if (cards.length < 6) return;
+
+  if (!nativeAdSlot) {
+    nativeAdSlot = document.createElement("aside");
+    nativeAdSlot.className = "native-ad-slot";
+    nativeAdSlot.setAttribute("aria-label", t("Advertisement"));
+    const label = document.createElement("span");
+    label.textContent = t("SPONSORED");
+    const container = document.createElement("div");
+    container.id = ADSTERRA_NATIVE_AD_CONTAINER;
+    nativeAdSlot.append(label, container);
+  }
+
+  cards[5].after(nativeAdSlot);
+  if (nativeAdSlot.dataset.loaderAdded) return;
+
+  const script = document.createElement("script");
+  script.async = true;
+  script.fetchPriority = "high";
+  script.dataset.cfasync = "false";
+  script.src = ADSTERRA_NATIVE_AD_SRC;
+  script.addEventListener("error", () => {
+    console.error("Could not load the Adsterra native banner script.");
+  }, { once: true });
+  nativeAdSlot.dataset.loaderAdded = "true";
+  nativeAdSlot.append(script);
 }
 
 function createListingCard(item) {
@@ -165,6 +198,7 @@ async function loadListings(append = false) {
     $("#directory-community-total").textContent = new Intl.NumberFormat(numberLocale()).format(data.total);
     if (append) grid.insertAdjacentHTML("beforeend", data.items.map(createListingCard).join(""));
     else grid.innerHTML = data.items.map(createListingCard).join("");
+    placeNativeAd();
     count.textContent = data.total === 1
       ? `1 ${t("community")}`
       : `${new Intl.NumberFormat(numberLocale()).format(data.total)} ${t("communities")}`;
@@ -226,7 +260,6 @@ async function loadMeta() {
     contactLink.href = `mailto:${encodeURIComponent(state.meta.contact_email)}`;
     contactLink.textContent = t("Contact");
   }
-  configureAds(state.meta.ads);
   await loadListings();
   if (!state.adultAccess) ageDialog.showModal();
 }
@@ -245,39 +278,6 @@ async function loadLanguages() {
   }
   state.language = data.languages.includes(selected) ? selected : "";
   select.value = state.language;
-}
-
-function configureAds(ads) {
-  const slot = $("#ad-slot");
-  if (!ads?.enabled || !/^ca-pub-\d{8,24}$/.test(ads.client_id) || !/^\d+$/.test(ads.directory_slot)) {
-    slot.hidden = true;
-    return;
-  }
-  slot.hidden = false;
-  slot.replaceChildren();
-  const label = document.createElement("span");
-  label.textContent = "SPONSORED";
-  const ad = document.createElement("ins");
-  ad.className = "adsbygoogle";
-  ad.style.display = "block";
-  ad.dataset.adClient = ads.client_id;
-  ad.dataset.adSlot = ads.directory_slot;
-  ad.dataset.adFormat = "auto";
-  ad.dataset.fullWidthResponsive = "true";
-  slot.append(label, ad);
-  if (!document.querySelector('script[data-gather-ads]')) {
-    const script = document.createElement("script");
-    script.async = true;
-    script.crossOrigin = "anonymous";
-    script.dataset.gatherAds = "true";
-    script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(ads.client_id)}`;
-    document.head.append(script);
-    script.addEventListener("load", () => {
-      try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch { /* The ad provider can block an unapproved account. */ }
-    }, { once: true });
-  } else {
-    try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch { /* The ad provider can block an unapproved account. */ }
-  }
 }
 
 $("#search-form").addEventListener("submit", (event) => {

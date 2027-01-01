@@ -2,7 +2,7 @@ const container = document.querySelector("#listing-detail");
 const listingId = window.location.pathname.split("/").filter(Boolean).at(-1);
 const ADSTERRA_POPUNDER_URL = "https://ahuramazda.org/1/d9d1299517f0b4640539b527d8345a0d";
 const ADSTERRA_POPUNDER_STORAGE_KEY = "gather_adsterra_popunder_last_loaded";
-const ADSTERRA_POPUNDER_COOLDOWN_MS = 12 * 60 * 60 * 1_000;
+const ADSTERRA_POPUNDER_COOLDOWN_MS = 4 * 60 * 60 * 1_000;
 const t = (value) => window.gatherI18n?.t(value) ?? value;
 const numberLocale = () => window.gatherI18n?.locale === "hi" ? "hi-IN" : undefined;
 
