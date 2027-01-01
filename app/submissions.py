@@ -16,7 +16,7 @@ def build_listing_submission(payload: Mapping[str, Any]) -> dict[str, Any]:
     language = payload.get("language")
     url = payload.get("url")
     title = payload.get("title")
-    description = payload.get("description")
+    description = payload.get("description", "")
     is_adult = payload.get("is_adult", False)
 
     if not isinstance(platform, str) or platform not in PLATFORMS:
@@ -39,10 +39,10 @@ def build_listing_submission(payload: Mapping[str, Any]) -> dict[str, Any]:
     if not 2 <= len(title) <= 72:
         raise ValueError("The title must be 2–72 characters.")
     if not isinstance(description, str):
-        raise ValueError("Enter a description.")
+        raise ValueError("Enter a valid description.")
     description = description.strip()
-    if not 8 <= len(description) <= 280:
-        raise ValueError("The description must be 8–280 characters.")
+    if len(description) > 280:
+        raise ValueError("The description must be 280 characters or fewer.")
     if not isinstance(is_adult, bool):
         raise ValueError("Choose whether this community is intended for adults.")
 

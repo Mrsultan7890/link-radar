@@ -123,7 +123,7 @@ class SubmissionPayload(BaseModel):
     language: str = Field(min_length=2, max_length=16)
     url: str = Field(min_length=8, max_length=2_000)
     title: str = Field(min_length=2, max_length=72)
-    description: str = Field(min_length=8, max_length=280)
+    description: str = Field(default="", max_length=280)
     is_adult: bool = False
 
     @field_validator("title", "description", "language", mode="before")

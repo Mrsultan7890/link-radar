@@ -96,6 +96,35 @@ def test_submissions_remain_private_until_approved(tmp_path, monkeypatch):
     assert asyncio.run(database.get_listing(listing_id))["status"] == "pending"
 
 
+def test_public_submission_description_is_optional_and_still_limited(tmp_path, monkeypatch):
+    database = Database(str(tmp_path / "directory.db"))
+    monkeypatch.setattr(main, "database", database)
+    monkeypatch.setattr(main, "_submission_windows", {})
+
+    payload = _submission()
+    payload.pop("description")
+    with TestClient(main.app) as client:
+        home = client.get("/")
+        response = client.post("/api/submissions", json=payload)
+        too_long = client.post(
+            "/api/submissions",
+            json=_submission(
+                url="https://t.me/too_long_description",
+                description="x" * 281,
+            ),
+        )
+
+    description_field = home.text.split(
+        '<textarea name="description"', 1
+    )[1].split("</textarea>", 1)[0]
+    assert "required" not in description_field
+    assert "minlength" not in description_field
+    assert 'maxlength="280"' in description_field
+    assert response.status_code == 202
+    assert asyncio.run(database.get_listing(response.json()["id"]))["description"] == ""
+    assert too_long.status_code == 422
+
+
 def test_listing_detail_page_uses_detail_template_and_rejects_invalid_ids():
     listing_id = "12345678-1234-1234-1234-123456789abc"
     with TestClient(main.app) as client:

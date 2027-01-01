@@ -270,6 +270,55 @@ def test_telegram_admin_submission_creates_pending_listing(tmp_path, monkeypatch
     asyncio.run(run())
 
 
+def test_telegram_admin_submission_can_skip_optional_description(tmp_path, monkeypatch):
+    async def run():
+        database = Database(str(tmp_path / "directory.db"))
+        monkeypatch.setattr(telegram, "database", database)
+        monkeypatch.setattr(telegram, "_admin_submission_drafts", {})
+        monkeypatch.setattr(telegram.settings, "telegram_admin_ids", "123")
+        monkeypatch.setattr(telegram.settings, "telegram_review_chat_id", "-10042")
+        await database.initialize()
+        replies = []
+
+        async def fake_telegram_request(client, method, payload):
+            replies.append(payload["text"])
+            return {"ok": True}
+
+        monkeypatch.setattr(telegram, "_telegram_request", fake_telegram_request)
+        answers = [
+            "/submit",
+            "Telegram",
+            "Group",
+            "https://t.me/admin_without_description",
+            "Admin community",
+            "skip",
+            "Technology",
+            "EN",
+            "no",
+        ]
+        for message_id, text in enumerate(answers, start=1):
+            await telegram._handle_admin_message(
+                None,
+                {
+                    "from": {"id": 123},
+                    "chat": {"id": -10042},
+                    "message_id": message_id,
+                    "text": text,
+                },
+            )
+
+        listings, total = await database.list_listings(
+            status="pending",
+            adult_allowed=True,
+        )
+        assert total == 1
+        assert listings[0]["description"] == ""
+        assert "optional description" in replies[4]
+        assert "pending review" in replies[-1]
+
+    asyncio.run(run())
+
+
 def test_telegram_admin_submission_accepts_no_for_adult_category(tmp_path, monkeypatch):
     async def run():
         database = Database(str(tmp_path / "directory.db"))

@@ -98,8 +98,12 @@ ranking.
 
 ## What reviewers can do in Telegram
 
+Descriptions are optional in both the public submission form and the admin
+`/submit` flow; admins can reply `skip`. If provided, a description may be up
+to 280 characters.
+
 Every submitted listing stays private until reviewed. The bot message includes
-the submitted title, short description, selected platform/category/language,
+the submitted title, optional description, selected platform/category/language,
 public URL, and review controls. Authorized admins can:
 
 - Run a constrained reachability check. It requests only an allowlisted

@@ -790,8 +790,10 @@ async def _advance_admin_submission(
         else:
             values[field] = value
     elif field == "description":
-        if not 8 <= len(value) <= 280:
-            error = "The description must be 8–280 characters."
+        if value.casefold() == "skip":
+            values[field] = ""
+        elif len(value) > 280:
+            error = "The description must be 280 characters or fewer."
         else:
             values[field] = value
     elif field == "category":
@@ -878,7 +880,10 @@ def _admin_submission_prompt(field: str) -> str:
         "kind": f"Choose a listing type: {', '.join(KINDS.values())}.",
         "url": "Send the public invite or community URL.",
         "title": "Send a title (2–72 characters).",
-        "description": "Send a short description (8–280 characters).",
+        "description": (
+            "Send an optional description (up to 280 characters), or reply "
+            "skip to leave it blank."
+        ),
         "category": f"Choose a category: {', '.join(CATEGORIES.values())}.",
         "language": "Send a language code like en or hi.",
         "is_adult": (
