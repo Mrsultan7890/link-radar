@@ -409,6 +409,10 @@ def _html_page(
         "{{CANONICAL_URL}}",
         html.escape(_canonical_url(canonical_path), quote=True),
     )
+    content = content.replace(
+        "{{SOCIAL_IMAGE_URL}}",
+        html.escape(_canonical_url("/static/share-card.png"), quote=True),
+    )
     if sponsored_smartlink:
         content = content.replace(
             "</main>",
@@ -515,6 +519,10 @@ async def _platform_directory_page(platform: str, request: Request) -> Response:
     template = (STATIC_DIR / "platform.html").read_text(encoding="utf-8")
     replacements = {
         "{{CANONICAL_URL}}": html.escape(canonical_url, quote=True),
+        "{{SOCIAL_IMAGE_URL}}": html.escape(
+            _canonical_url("/static/share-card.png"),
+            quote=True,
+        ),
         "{{PAGE_TITLE}}": html.escape(content["title"]),
         "{{META_DESCRIPTION}}": html.escape(content["description"], quote=True),
         "{{PLATFORM_NAME}}": html.escape(name),

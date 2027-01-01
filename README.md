@@ -89,8 +89,12 @@ guides: Gather does not host videos or provide direct adult video-file links.
 The public `/privacy` and `/terms` pages describe the directory's data
 handling, adult-access cookie, third-party links, and basic use rules. Set
 `PUBLIC_BASE_URL` to the canonical public HTTPS origin in production so
-sitemap and canonical URLs point to the deployed site. Sitemap presence helps
-crawlers find pages but does not guarantee indexing or ranking.
+sitemap, canonical URLs, and Open Graph share-card image point to the deployed
+site. Homepage and platform links use a branded 1200×630 image for social
+previews. Messaging apps may cache old link previews after deployment, so a
+fresh message or the platform's preview debugger may be needed to refresh it.
+Sitemap presence helps crawlers find pages but does not guarantee indexing or
+ranking.
 
 ## What reviewers can do in Telegram
 

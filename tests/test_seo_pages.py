@@ -1,6 +1,7 @@
 import asyncio
 import json
 import re
+import struct
 import uuid
 import xml.etree.ElementTree as ET
 
@@ -91,6 +92,12 @@ def test_platform_pages_have_unique_seo_metadata_and_structured_data(
                 f'<meta property="og:url" content="https://gather.example/{platform}">'
                 in response.text
             )
+            assert (
+                '<meta property="og:image" '
+                'content="https://gather.example/static/share-card.png">'
+                in response.text
+            )
+            assert '<meta name="twitter:card" content="summary_large_image">' in response.text
             assert (
                 f'<link rel="canonical" href="https://gather.example/{platform}">'
                 in response.text
@@ -278,9 +285,27 @@ def test_home_privacy_and_terms_have_search_metadata(tmp_path, monkeypatch):
 
     assert 'rel="canonical" href="https://gather.example/"' in home.text
     assert "Find Chat Groups and Communities" in home.text
+    assert (
+        '<meta property="og:image" '
+        'content="https://gather.example/static/share-card.png">'
+        in home.text
+    )
+    assert '<meta name="twitter:card" content="summary_large_image">' in home.text
     assert "<h1>Privacy policy</h1>" in privacy.text
     assert "<h1>Terms of use</h1>" in terms.text
     assert 'rel="canonical" href="https://gather.example/privacy"' in privacy.text
+
+
+def test_social_share_card_is_served_as_1200_by_630_png(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "database", Database(str(tmp_path / "directory.db")))
+
+    with TestClient(main.app) as client:
+        response = client.get("/static/share-card.png")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("image/png")
+    assert response.content.startswith(b"\x89PNG\r\n\x1a\n")
+    assert struct.unpack(">II", response.content[16:24]) == (1200, 630)
 
 
 def test_google_site_verification_file_is_served_from_root(tmp_path, monkeypatch):
