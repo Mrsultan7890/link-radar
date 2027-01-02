@@ -65,6 +65,24 @@ def _api_url(method: str) -> str:
     return f"{TELEGRAM_API}/bot{settings.telegram_bot_token}/{method}"
 
 
+def _telegram_failure_reason(exc: Exception) -> str:
+    if not isinstance(exc, httpx.HTTPStatusError):
+        return type(exc).__name__
+
+    response = exc.response
+    reason = f"HTTP {response.status_code}"
+    try:
+        payload = response.json()
+    except ValueError:
+        return reason
+    description = payload.get("description") if isinstance(payload, dict) else None
+    if isinstance(description, str):
+        description = " ".join(description.split())[:160]
+        if description:
+            reason += f": {description}"
+    return reason
+
+
 def _button(text: str, callback: str) -> dict[str, str]:
     return {"text": text, "callback_data": callback}
 
@@ -612,7 +630,10 @@ async def _handle_update(client: httpx.AsyncClient, update: dict[str, Any]) -> N
             {"callback_query_id": callback_id, "text": "That review action is no longer available."},
         )
     except Exception as exc:
-        logger.error("Telegram moderation action failed (%s)", type(exc).__name__)
+        logger.error(
+            "Telegram moderation action failed (%s)",
+            _telegram_failure_reason(exc),
+        )
         await _telegram_request(
             client,
             "answerCallbackQuery",
@@ -941,5 +962,8 @@ async def run_review_bot() -> None:
             except asyncio.CancelledError:
                 raise
             except (httpx.HTTPError, ValueError, RuntimeError) as exc:
-                logger.error("Telegram review bot polling failed (%s)", type(exc).__name__)
+                logger.error(
+                    "Telegram review bot polling failed (%s)",
+                    _telegram_failure_reason(exc),
+                )
                 await asyncio.sleep(5)

@@ -30,6 +30,28 @@ def test_httpx_request_logs_are_suppressed():
     assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
 
 
+def test_telegram_http_error_summary_includes_status_without_request_url():
+    request = httpx.Request(
+        "POST",
+        "https://api.telegram.org/botsecret-token/sendMessage",
+    )
+    response = httpx.Response(
+        401,
+        json={"ok": False, "description": "Unauthorized"},
+        request=request,
+    )
+    error = httpx.HTTPStatusError(
+        "Request failed",
+        request=request,
+        response=response,
+    )
+
+    reason = telegram._telegram_failure_reason(error)
+
+    assert reason == "HTTP 401: Unauthorized"
+    assert "secret-token" not in reason
+
+
 def test_telegram_score_controls_require_authorized_admin(tmp_path, monkeypatch):
     database = Database(str(tmp_path / "directory.db"))
     monkeypatch.setattr(telegram, "database", database)

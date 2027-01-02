@@ -686,7 +686,7 @@ async def robots():
     )
 
 
-@app.get("/healthz")
+@app.api_route("/healthz", methods=["GET", "HEAD"])
 async def health():
     return {"status": "ok"}
 

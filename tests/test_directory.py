@@ -148,6 +148,17 @@ def test_listing_detail_page_uses_detail_template_and_rejects_invalid_ids():
     assert invalid.status_code == 404
 
 
+def test_healthz_accepts_get_and_head_requests():
+    with TestClient(main.app) as client:
+        get_response = client.get("/healthz")
+        head_response = client.head("/healthz")
+
+    assert get_response.status_code == 200
+    assert get_response.json() == {"status": "ok"}
+    assert head_response.status_code == 200
+    assert head_response.content == b""
+
+
 def test_adsterra_socialbar_is_loaded_on_directory_and_detail_pages():
     socialbar_src = "https://brijmohan.org/14/eec870765af28d653545278244a03e7b"
     popunder_src = "https://ahuramazda.org/1/d9d1299517f0b4640539b527d8345a0d"
