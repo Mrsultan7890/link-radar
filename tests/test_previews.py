@@ -1,9 +1,39 @@
 import asyncio
+import sqlite3
 
 import pytest
 
 from app import previews
 from app.links import validate_platform_url
+
+
+def test_preview_worker_retries_when_database_is_locked(monkeypatch, caplog):
+    class LockedOnceDatabase:
+        def __init__(self):
+            self.calls = 0
+
+        async def preview_candidates(self, *, checked_before, limit):
+            self.calls += 1
+            if self.calls == 1:
+                raise sqlite3.OperationalError("database is locked")
+            return []
+
+    database = LockedOnceDatabase()
+    sleeps = 0
+
+    async def stop_after_retry(_seconds):
+        nonlocal sleeps
+        sleeps += 1
+        if sleeps == 2:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(previews.asyncio, "sleep", stop_after_retry)
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(previews.preview_worker(database))
+
+    assert database.calls == 2
+    assert "Preview worker database is locked; retrying." in caplog.text
 
 
 @pytest.mark.parametrize(

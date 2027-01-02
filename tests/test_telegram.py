@@ -52,6 +52,34 @@ def test_telegram_http_error_summary_includes_status_without_request_url():
     assert "secret-token" not in reason
 
 
+def test_expired_callback_query_does_not_raise_or_retry(monkeypatch, caplog):
+    caplog.set_level("INFO", logger="app.telegram")
+    request = httpx.Request("POST", "https://api.telegram.org/botsecret-token/answer")
+    response = httpx.Response(
+        400,
+        json={
+            "ok": False,
+            "description": "Bad Request: query is too old and response timeout expired",
+        },
+        request=request,
+    )
+    error = httpx.HTTPStatusError(
+        "Request failed",
+        request=request,
+        response=response,
+    )
+
+    async def fail_with_expired_query(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(telegram, "_telegram_request", fail_with_expired_query)
+
+    asyncio.run(telegram._answer_callback_query(None, "expired-id", "Saved"))
+
+    assert "callback query expired" in caplog.text
+    assert "secret-token" not in caplog.text
+
+
 def test_telegram_score_controls_require_authorized_admin(tmp_path, monkeypatch):
     database = Database(str(tmp_path / "directory.db"))
     monkeypatch.setattr(telegram, "database", database)

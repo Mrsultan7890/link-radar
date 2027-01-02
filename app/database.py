@@ -114,12 +114,13 @@ class Database:
         os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
 
     @asynccontextmanager
-    async def connect(self):
+    async def connect(self, *, configure_journal_mode: bool = False):
         async with aiosqlite.connect(self.path, timeout=3) as db:
             db.row_factory = aiosqlite.Row
             await db.execute("PRAGMA busy_timeout=3000")
+            if configure_journal_mode:
+                await db.execute("PRAGMA journal_mode=WAL")
             await db.execute("PRAGMA foreign_keys=ON")
-            await db.execute("PRAGMA journal_mode=WAL")
             await db.execute("PRAGMA journal_size_limit=4194304")
             max_database_bytes = max(1, self.max_bytes - SQLITE_RESERVE_BYTES)
             await db.execute(
@@ -144,7 +145,7 @@ class Database:
         }
 
     async def initialize(self) -> None:
-        async with self.connect() as db:
+        async with self.connect(configure_journal_mode=True) as db:
             await db.executescript(SCHEMA)
             listing_columns = {
                 row["name"]

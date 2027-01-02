@@ -83,6 +83,31 @@ def _telegram_failure_reason(exc: Exception) -> str:
     return reason
 
 
+def _is_expired_callback_query_error(exc: Exception) -> bool:
+    if not isinstance(exc, httpx.HTTPStatusError) or exc.response.status_code != 400:
+        return False
+    reason = _telegram_failure_reason(exc).lower()
+    return "query is too old" in reason or "query id is invalid" in reason
+
+
+async def _answer_callback_query(
+    client: httpx.AsyncClient,
+    callback_id: str,
+    text: str,
+) -> dict[str, Any] | None:
+    try:
+        return await _telegram_request(
+            client,
+            "answerCallbackQuery",
+            {"callback_query_id": callback_id, "text": text},
+        )
+    except httpx.HTTPStatusError as exc:
+        if not _is_expired_callback_query_error(exc):
+            raise
+        logger.info("Telegram callback query expired before it could be answered.")
+        return None
+
+
 def _button(text: str, callback: str) -> dict[str, str]:
     return {"text": text, "callback_data": callback}
 
@@ -410,13 +435,10 @@ async def _handle_listing_callback(
     if listing is None:
         raise ListingNotFoundError(listing_id)
     if action == "l":
-        await _telegram_request(
+        await _answer_callback_query(
             client,
-            "answerCallbackQuery",
-            {
-                "callback_query_id": callback["id"],
-                "text": "Checking the allowlisted platform link safely…",
-            },
+            callback["id"],
+            "Checking the allowlisted platform link safely…",
         )
         try:
             link = validate_platform_url(listing["platform"], listing["url"])
@@ -432,23 +454,20 @@ async def _handle_listing_callback(
         await _refresh_listing_message(client, callback, listing)
         return
     if action == "f":
-        await _telegram_request(
+        await _answer_callback_query(
             client,
-            "answerCallbackQuery",
-            {
-                "callback_query_id": callback["id"],
-                "text": "The supported platform URL format passed automatically.",
-            },
+            callback["id"],
+            "The supported platform URL format passed automatically.",
         )
         return
     if action == "m":
         location = _message_location(callback)
         if location is None:
             return
-        await _telegram_request(
+        await _answer_callback_query(
             client,
-            "answerCallbackQuery",
-            {"callback_query_id": callback["id"], "text": "Choose the best-fit category."},
+            callback["id"],
+            "Choose the best-fit category.",
         )
         await _telegram_request(
             client,
@@ -461,10 +480,10 @@ async def _handle_listing_callback(
         )
         return
     if action == "back":
-        await _telegram_request(
+        await _answer_callback_query(
             client,
-            "answerCallbackQuery",
-            {"callback_query_id": callback["id"], "text": "Review checklist."},
+            callback["id"],
+            "Review checklist.",
         )
         await _refresh_listing_message(client, callback, listing)
         return
@@ -512,23 +531,17 @@ async def _handle_listing_callback(
         )
     elif action == "v":
         if not listing["is_verified"] and listing["status"] == "pending":
-            await _telegram_request(
+            await _answer_callback_query(
                 client,
-                "answerCallbackQuery",
-                {
-                    "callback_query_id": callback["id"],
-                    "text": "Approve the listing first, then mark it admin-verified.",
-                },
+                callback["id"],
+                "Approve the listing first, then mark it admin-verified.",
             )
             return
         if not listing["is_verified"] and not all(listing["checks"].values()):
-            await _telegram_request(
+            await _answer_callback_query(
                 client,
-                "answerCallbackQuery",
-                {
-                    "callback_query_id": callback["id"],
-                    "text": "Complete every review check before verifying.",
-                },
+                callback["id"],
+                "Complete every review check before verifying.",
             )
             return
         listing = await database.update_telegram_progress(
@@ -543,13 +556,10 @@ async def _handle_listing_callback(
         )
     else:
         raise ValueError("Unknown review action.")
-    await _telegram_request(
+    await _answer_callback_query(
         client,
-        "answerCallbackQuery",
-        {
-            "callback_query_id": callback["id"],
-            "text": f"Saved: {listing['status']} · score {listing['score'] if listing['score'] is not None else 'not set'}.",
-        },
+        callback["id"],
+        f"Saved: {listing['status']} · score {listing['score'] if listing['score'] is not None else 'not set'}.",
     )
     await _refresh_listing_message(client, callback, listing)
 
@@ -569,13 +579,10 @@ async def _handle_report_callback(
         report_id,
         remove_listing=action == "rm",
     )
-    await _telegram_request(
+    await _answer_callback_query(
         client,
-        "answerCallbackQuery",
-        {
-            "callback_query_id": callback["id"],
-            "text": "Listing removed." if action == "rm" else "Report marked resolved.",
-        },
+        callback["id"],
+        "Listing removed." if action == "rm" else "Report marked resolved.",
     )
     location = _message_location(callback)
     if location is not None:
@@ -603,10 +610,10 @@ async def _handle_update(client: httpx.AsyncClient, update: dict[str, Any]) -> N
     location = _message_location(callback)
     if sender_id not in settings.telegram_admin_id_set or location is None:
         if isinstance(callback_id, str):
-            await _telegram_request(
+            await _answer_callback_query(
                 client,
-                "answerCallbackQuery",
-                {"callback_query_id": callback_id, "text": "Not authorized."},
+                callback_id,
+                "Not authorized.",
             )
         return
     data = callback.get("data")
@@ -624,20 +631,20 @@ async def _handle_update(client: httpx.AsyncClient, update: dict[str, Any]) -> N
         else:
             await _handle_listing_callback(client, callback, action_data)
     except (ValueError, ListingNotFoundError, ReportNotFoundError):
-        await _telegram_request(
+        await _answer_callback_query(
             client,
-            "answerCallbackQuery",
-            {"callback_query_id": callback_id, "text": "That review action is no longer available."},
+            callback_id,
+            "That review action is no longer available.",
         )
     except Exception as exc:
         logger.error(
             "Telegram moderation action failed (%s)",
             _telegram_failure_reason(exc),
         )
-        await _telegram_request(
+        await _answer_callback_query(
             client,
-            "answerCallbackQuery",
-            {"callback_query_id": callback_id, "text": "Could not save the review."},
+            callback_id,
+            "Could not save the review.",
         )
 
 

@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 import logging
 import re
+import sqlite3
 import ssl
 from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
@@ -349,27 +350,34 @@ async def fetch_preview_image(link: ValidatedLink) -> str | None:
 
 async def preview_worker(database_instance: Database = database) -> None:
     while True:
-        cutoff = (
-            datetime.now(timezone.utc) - PREVIEW_REFRESH_INTERVAL
-        ).isoformat(timespec="seconds")
-        candidates = await database_instance.preview_candidates(
-            checked_before=cutoff,
-            limit=PREVIEW_BATCH_SIZE,
-        )
-        for listing in candidates:
-            image_url = None
-            try:
-                link = validate_platform_url(listing["platform"], listing["url"])
-                image_url = await fetch_preview_image(link)
-            except (LinkValidationError, PreviewFetchError) as exc:
-                logger.info(
-                    "Preview metadata unavailable for listing %s (%s)",
-                    listing["id"],
-                    type(exc).__name__,
-                )
-            await database_instance.set_listing_preview(
-                listing["id"],
-                image_url=image_url,
-                checked_at=now_iso(),
+        try:
+            cutoff = (
+                datetime.now(timezone.utc) - PREVIEW_REFRESH_INTERVAL
+            ).isoformat(timespec="seconds")
+            candidates = await database_instance.preview_candidates(
+                checked_before=cutoff,
+                limit=PREVIEW_BATCH_SIZE,
             )
+            for listing in candidates:
+                image_url = None
+                try:
+                    link = validate_platform_url(listing["platform"], listing["url"])
+                    image_url = await fetch_preview_image(link)
+                except (LinkValidationError, PreviewFetchError) as exc:
+                    logger.info(
+                        "Preview metadata unavailable for listing %s (%s)",
+                        listing["id"],
+                        type(exc).__name__,
+                    )
+                await database_instance.set_listing_preview(
+                    listing["id"],
+                    image_url=image_url,
+                    checked_at=now_iso(),
+                )
+        except asyncio.CancelledError:
+            raise
+        except sqlite3.OperationalError as exc:
+            if "locked" not in str(exc).lower():
+                raise
+            logger.warning("Preview worker database is locked; retrying.")
         await asyncio.sleep(PREVIEW_POLL_SECONDS)
